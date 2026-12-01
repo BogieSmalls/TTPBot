@@ -91,7 +91,7 @@ def _round_label(match_id, size=None):
     if match_id == 'GF-1':
         return 'Grand Final'
     if match_id == 'GF-2':
-        return 'Grand Final Reset'
+        return 'Grand Final: Deciding Race'
     return None
 
 

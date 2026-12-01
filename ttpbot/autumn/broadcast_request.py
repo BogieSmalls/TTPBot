@@ -48,7 +48,7 @@ def build_broadcast_request(race, row, room_url, document, crew, logger, *, edit
         side = 'Winners' if round_match.group(1) == 'W' else 'Losers'
         label = '{} Bracket: Round {}'.format(side, round_match.group(2))
     else:
-        label = {'GF-1': 'Grand Final', 'GF-2': 'Grand Final Reset'}.get(
+        label = {'GF-1': 'Grand Final', 'GF-2': 'Grand Final: Deciding Race'}.get(
             race.match_id, 'Match {}'.format(number or race.match_id))
     if round_match and document.get('format') == 'single':
         remaining = int(math.log2(len(document.get('seeds') or [None] * 8))) - int(round_match.group(2))

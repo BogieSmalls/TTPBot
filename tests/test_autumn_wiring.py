@@ -226,7 +226,7 @@ class CanonicalRacerFlow(unittest.IsolatedAsyncioTestCase):
 class RoundLabels(unittest.TestCase):
     def test_the_two_finals_are_named(self):
         self.assertEqual(_round_label('GF-1'), 'Grand Final')
-        self.assertEqual(_round_label('GF-2'), 'Grand Final Reset')
+        self.assertEqual(_round_label('GF-2'), 'Grand Final: Deciding Race')
 
     def test_everything_else_falls_back_to_the_match_id(self):
         # A label guessed from a bracket this does not model would put
