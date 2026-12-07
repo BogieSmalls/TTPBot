@@ -8,6 +8,10 @@ output was recorded from `main` before this branch
 `python -m tests.test_zora_z1r_unchanged --record`), and must not change.
 
 Seeds, random picks and the clock are fixed, so the transcript is exact.
+
+Re-recorded only for a deliberate z1r change, named here. 2026-12-07: preset
+commands became registry shortcuts with no methods of their own, so one this
+copy of the registry lacks (!ttp4hopla, !ttp4rr) is silent like any unknown word.
 """
 
 import asyncio

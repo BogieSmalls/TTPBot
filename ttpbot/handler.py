@@ -29,12 +29,10 @@ from .config import (
     LEAGUE_ROOM_INFO_PREFIX,
     LEAGUE_WEEKS,
     PRESET_ALIASES,
-    PRESET_NAMES,
     REMINDER_SCHEDULE,
     TTP2_PRESETS,
     TTP3_PRESETS,
     TTP4_PRESETS,
-    TTP5_PRESETS,
     TIMEZONE,
     Z1RR_DISCORD_URL,
     ZORA_PRESET_LIST,
@@ -66,6 +64,9 @@ NO_FLAGSETS = "This tournament has no frozen flagsets yet, so picks can't run he
 # Real flag strings are 30 or more characters. Vanilla, the one short exception, is registered.
 MIN_FLAG_STRING_LENGTH = 19
 PRESET_LIST = 'See https://z1rracing.com/flagsets/ for the list.'
+#: Shortcuts SahasrahBot rolls itself, so with it in the room TTPBot says nothing
+#: rather than hand over the flags. Every other shortcut hands them over.
+SAHASRAHBOT_ROLLS = frozenset({'ttp4rp', 'ttp4hopla', 'ttp4consternation'})
 CHAT_LOG_DIR = runtime_path('chat_logs')
 LEARNED_ALIASES_FILE = runtime_path('learned_aliases.json')
 RECENT_ROOM_HISTORY_WINDOW = timedelta(seconds=90)
@@ -1795,32 +1796,6 @@ class TTPRaceHandler(RaceHandler):
         preset = random.choice(TTP4_PRESETS)
         await self.ex_race([preset], message)
 
-    async def ex_ttp4rp(self, args, message):
-        """!ttp4rp -- Roll the TTP4 Random% Remastered preset."""
-        if self.sahasrahbot_present:
-            return
-        await self.ex_race(['ttp4rp'], message)
-
-    async def ex_ttp4hopla(self, args, message):
-        """!ttp4hopla -- Roll the TTP4 Hopla Remastered preset."""
-        if self.sahasrahbot_present:
-            return
-        await self.ex_race(['ttp4hopla'], message)
-
-    async def ex_ttp4consternation(self, args, message):
-        """!ttp4consternation -- Roll the TTP4 Consternation Remastered preset."""
-        if self.sahasrahbot_present:
-            return
-        await self.ex_race(['ttp4consternation'], message)
-
-    async def ex_ttp5(self, args, message):
-        """!ttp5 -- Roll a random TTP Season 5 preset."""
-        season = seasons.by_random_command('ttp5')
-        if season:
-            await self._roll_season_random(season, message)
-        else:
-            await self._roll_unknown_to_sahasrahbot(random.choice(TTP5_PRESETS), message)
-
     async def _roll_season_random(self, season, message):
         """A season's random command: one of its three flagsets."""
         await self._roll_unknown_to_sahasrahbot(random.choice([entry['command'] for entry in season['flagsets']]), message)
@@ -1833,52 +1808,6 @@ class TTPRaceHandler(RaceHandler):
             lines.append(f'    !{season["randomCommand"]:<26} Random {season["goal"]} preset')
             lines.append(f'    {" / ".join("!" + entry["command"] for entry in season["flagsets"])}  {tag} presets directly')
         return lines
-
-    async def ex_ttp5uphill(self, args, message):
-        """!ttp5uphill -- Roll the TTP5 Uphill Battle preset."""
-        await self._roll_unknown_to_sahasrahbot('ttp5uphill', message)
-
-    async def ex_ttp5muffle(self, args, message):
-        """!ttp5muffle -- Roll the TTP5 Muffle Rug preset."""
-        await self._roll_unknown_to_sahasrahbot('ttp5muffle', message)
-
-    async def ex_ttp5pick5(self, args, message):
-        """!ttp5pick5 -- Roll the TTP5 Pick 5 preset."""
-        await self._roll_unknown_to_sahasrahbot('ttp5pick5', message)
-
-    async def ex_tc34(self, args, message):
-        """!tc34 -- Roll the Torneo Corto #34 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc34', message)
-
-    async def ex_tc33(self, args, message):
-        """!tc33 -- Roll the Torneo Corto #33 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc33', message)
-
-    async def ex_tc32(self, args, message):
-        """!tc32 -- Roll the Torneo Corto #32 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc32', message)
-
-    async def ex_tc31(self, args, message):
-        """!tc31 -- Roll the Torneo Corto #31 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc31', message)
-
-    # Spelled out, for anybody who would rather type the whole thing. Both
-    # forms are also presets, so !race tc34 and !summary tc34 already work.
-    async def ex_torneocorto34(self, args, message):
-        """!torneocorto34 -- Same as !tc34."""
-        await self.ex_tc34(args, message)
-
-    async def ex_torneocorto33(self, args, message):
-        """!torneocorto33 -- Same as !tc33."""
-        await self.ex_tc33(args, message)
-
-    async def ex_torneocorto32(self, args, message):
-        """!torneocorto32 -- Same as !tc32."""
-        await self.ex_tc32(args, message)
-
-    async def ex_torneocorto31(self, args, message):
-        """!torneocorto31 -- Same as !tc31."""
-        await self.ex_tc31(args, message)
 
     async def _roll_unknown_to_sahasrahbot(self, preset, message):
         """Roll a preset SahasrahBot has no command for.
@@ -1894,7 +1823,7 @@ class TTPRaceHandler(RaceHandler):
             await self.send_message(f'Unknown preset "{preset}". {PRESET_LIST}')
             return
         if self.sahasrahbot_present:
-            await self._hand_off_flags(registry.name_of(flags) or PRESET_NAMES.get(PRESET_ALIASES.get(preset, preset), preset), flags)
+            await self._hand_off_flags(registry.name_of(flags) or preset, flags)
             return
         await self.ex_race([preset], message)
 
@@ -2020,6 +1949,8 @@ class TTPRaceHandler(RaceHandler):
             if season:
                 await self._roll_season_random(season, message)
             elif registry.is_shortcut(command):
+                if self.sahasrahbot_present and reduce_word(command) in SAHASRAHBOT_ROLLS:
+                    return
                 # A preset shortcut posts the flags when SahasrahBot is present.
                 await self._roll_unknown_to_sahasrahbot(command, message)
         except Exception:
@@ -2177,15 +2108,3 @@ class TTPRaceHandler(RaceHandler):
             '    !grace [name]               Grace minutes left before a forced start',
         ]
         await self.send_message('\n'.join(lines))
-
-
-def _alias_command(preset):
-    async def command(self, args, message):
-        await self._roll_unknown_to_sahasrahbot(preset, message)
-    command.__doc__ = f'Roll the {preset} preset.'
-    return command
-
-
-# Each alias is a command of its own, e.g. !ttp4rr rolls ttp4rp.
-for _alias in PRESET_ALIASES:
-    setattr(TTPRaceHandler, f'ex_{_alias}', _alias_command(_alias))
