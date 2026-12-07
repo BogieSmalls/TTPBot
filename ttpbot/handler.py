@@ -64,8 +64,7 @@ NO_FLAGSETS = "This tournament has no frozen flagsets yet, so picks can't run he
 
 # Real flag strings are 30 or more characters. Vanilla, the one short exception, is registered.
 MIN_FLAG_STRING_LENGTH = 19
-FLAGSETS_URL = 'https://z1rracing.com/flagsets/'
-PRESET_LIST = f'See {FLAGSETS_URL} for the list.'
+PRESET_LIST = 'See https://z1rracing.com/flagsets/ for the list.'
 CHAT_LOG_DIR = runtime_path('chat_logs')
 LEARNED_ALIASES_FILE = runtime_path('learned_aliases.json')
 RECENT_ROOM_HISTORY_WINDOW = timedelta(seconds=90)
@@ -2125,13 +2124,11 @@ class TTPRaceHandler(RaceHandler):
             # Only what a community race uses. The rest still answers when typed.
             await self.send_message('\n'.join([
                 'TTPBot commands:',
-                '  Seed rolling:',
                 '    !flags <flagstring>         Roll a seed with your flag string',
-                f'    !race <preset>              Roll a preset (list: {FLAGSETS_URL})',
+                '    !race <preset>              Roll a preset',
                 *self._season_help_lines([seasons.current(datetime.now(TIMEZONE))]),
                 '    !cancel                     Clear the rolled seed to roll again',
-                "    !summary [flagstring]       Summarize flags (default: this room's seed)",
-                '  Also:',
+                "    !summary <flagstring>       Summarize flags (default: this room's seed)",
                 '    !matchup <racer1> <racer2>  Head-to-head record from the Z1RR stats',
             ]))
             return
