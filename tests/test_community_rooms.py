@@ -224,7 +224,7 @@ class Help(unittest.IsolatedAsyncioTestCase):
             '    !ttp5uphill / !ttp5muffle / !ttp5pick5  TTP5 presets directly',
             '    !cancel                     Clear the rolled seed to roll again',
             "    !summary <flagstring>       Summarize flags (default: this room's seed)",
-            '    !matchup <racer1> <racer2>  Head-to-head record from the Z1RR stats',
+            '    !matchup <racer1> <racer2>  Head-to-head record from Randometrics',
         ])])
 
     async def test_ttpbots_own_rooms_keep_the_full_list(self):

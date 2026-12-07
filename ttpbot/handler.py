@@ -2129,7 +2129,7 @@ class TTPRaceHandler(RaceHandler):
                 *self._season_help_lines([seasons.current(datetime.now(TIMEZONE))]),
                 '    !cancel                     Clear the rolled seed to roll again',
                 "    !summary <flagstring>       Summarize flags (default: this room's seed)",
-                '    !matchup <racer1> <racer2>  Head-to-head record from the Z1RR stats',
+                '    !matchup <racer1> <racer2>  Head-to-head record from Randometrics',
             ]))
             return
         lines = [
@@ -2152,7 +2152,7 @@ class TTPRaceHandler(RaceHandler):
             '    !schedule                   Today\'s remaining race times',
             f'    !info                       {seasons.current(datetime.now(TIMEZONE))["goal"]} details',
             '    !ttpflags                   TTP flagset details',
-            '    !matchup <racer1> <racer2>  Head-to-head record from the Z1RR stats',
+            '    !matchup <racer1> <racer2>  Head-to-head record from Randometrics',
             '    !z1rr                       Z1RR Discord invite',
             '    !grace [name]               Grace minutes left before a forced start',
         ]
