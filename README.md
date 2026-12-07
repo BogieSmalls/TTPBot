@@ -6,6 +6,8 @@ A provider-neutral category bot for **Zelda 1 Randomizer Triforce Triple Play**.
 
 TTPBot opens scheduled Triforce Triple Play race rooms and joins them to provide commands, seed rolling, hash confirmation, and chat logging. It handles **only TTP-managed rooms** — races matching the season goal, or post-season rooms carrying a TTP `info_bot` label. The racetime.gg `z1r` category is shared with the wider Z1R community, so TTPBot stays out of races it did not schedule.
 
+`TTPBOT_COMMUNITY_ROOMS=true` is the exception: TTPBot stands in for SahasrahBot in every z1r room, unlisted ones included. A community room gets its own greeting and a short `!help` (`!flags`, `!race`, the current season's presets, `!cancel`, `!summary`, `!matchup`); every other command still answers when typed. SahasrahBot stopped joining z1r rooms at the end of November 2026. Once it is back, the deference below keeps the two from rolling twice, and the switch can go back off.
+
 Where SahasrahBot is also present, TTPBot defers to it: seed commands (`!race`, `!flags`, `!ttp2`/`!ttp3`/`!ttp4` and the direct preset shortcuts) go silent as soon as SahasrahBot is detected, from chat history on join or from its first live message. Informational commands (`!schedule`, `!info`, `!ttpflags`, `!z1rr`, `!help`) always answer. On an origin with no SahasrahBot, TTPBot acts as the full seed-rolling stand-in.
 
 ## What it does

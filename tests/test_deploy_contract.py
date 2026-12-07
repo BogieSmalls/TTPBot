@@ -23,6 +23,7 @@ class DeploymentDocumentationTests(unittest.TestCase):
             "TTPBOT_Z1RR_RACEROOM_URL",
             "TTPBOT_DATA_DIR",
             "TTPBOT_ENVIRONMENT",
+            "TTPBOT_COMMUNITY_ROOMS",
             "TTPBOT_LEAGUE_ENABLED",
             "TTPBOT_LEAGUE_SCHEDULE_URL",
             "TTPBOT_LEAGUE_DISCORD_WEBHOOK_URL",

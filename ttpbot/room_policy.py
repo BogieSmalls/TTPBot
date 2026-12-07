@@ -119,6 +119,25 @@ def ttp_tournament_enabled(environ=None):
     return value.strip().lower() in ('1', 'true', 'yes', 'on')
 
 
+def community_rooms_enabled(environ=None):
+    """TTPBOT_COMMUNITY_ROOMS: stand in for SahasrahBot in every z1r room. Off unless it says on.
+
+    SahasrahBot stopped joining z1r rooms at the end of November 2026. With this
+    on, TTPBot joins the community's rooms as well as its own and answers seed
+    commands there. When SahasrahBot speaks in a room, TTPBot steps aside, as
+    it always has.
+    """
+    value = (os.environ if environ is None else environ).get('TTPBOT_COMMUNITY_ROOMS', '')
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def is_own_room(race_data):
+    """Return True for a room one of TTPBot's own automations opened."""
+    return (is_ttp_scheduled_room(race_data) or is_league_room(race_data)
+            or is_autumn_room(race_data) or is_corto_room(race_data)
+            or is_ttp_tournament_room(race_data))
+
+
 def is_ttp_tournament_room(race_data):
     """Return True for a TTP season tournament room this bot opened.
 

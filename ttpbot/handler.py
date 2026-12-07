@@ -41,8 +41,8 @@ from .config import (
 )
 from .paths import ensure_parent_dir, runtime_path
 from .room_policy import (
-    room_identity, is_corto_room, is_autumn_room, is_league_room, is_ttp_scheduled_room,
-    is_ttp_tournament_room, is_zora_room,
+    room_identity, community_rooms_enabled, is_corto_room, is_autumn_room, is_league_room,
+    is_ttp_scheduled_room, is_ttp_tournament_room, is_zora_room,
 )
 from .schedule import find_nearest_scheduled_race, get_todays_remaining_races
 from .season_record import flags_text, info_text, seasons, welcome_text
@@ -64,13 +64,19 @@ NO_FLAGSETS = "This tournament has no frozen flagsets yet, so picks can't run he
 
 # Real flag strings are 30 or more characters. Vanilla, the one short exception, is registered.
 MIN_FLAG_STRING_LENGTH = 19
-PRESET_LIST = 'See https://z1rracing.com/flagsets/ for the list.'
+FLAGSETS_URL = 'https://z1rracing.com/flagsets/'
+PRESET_LIST = f'See {FLAGSETS_URL} for the list.'
 CHAT_LOG_DIR = runtime_path('chat_logs')
 LEARNED_ALIASES_FILE = runtime_path('learned_aliases.json')
 RECENT_ROOM_HISTORY_WINDOW = timedelta(seconds=90)
 GENERIC_WELCOME_MESSAGE = (
     "Hi, I'm TTPBot. I can help with seed rolling, hash confirmation, "
     "and Z1RR links. Type !help to see available commands."
+)
+#: A community room's, when TTPBOT_COMMUNITY_ROOMS has TTPBot stand in for SahasrahBot.
+COMMUNITY_WELCOME_MESSAGE = (
+    "Hi, I'm TTPBot. I can help with seed rolling, hash confirmation, "
+    "and more. Type !help to see available commands."
 )
 
 
@@ -223,6 +229,9 @@ class TTPRaceHandler(RaceHandler):
     #: A room in ZORA's own category (ttpbot/zora.py): TTPBot's seed commands
     #: with a ZORA flag string, and nothing else.
     zora_room = False
+    #: A z1r room none of TTPBot's automations opened, joined because
+    #: TTPBOT_COMMUNITY_ROOMS has it stand in for SahasrahBot.
+    community_room = False
     #: A list while waiting for the first history, None once commands can run.
     _pending_commands = None
     _command_ids = None
@@ -248,6 +257,7 @@ class TTPRaceHandler(RaceHandler):
         self.corto_room = False
         self.ttp_tournament_room = False
         self.zora_room = False
+        self.community_room = False
         self.reminder_task = None
         self.pending_hash = None
         self.pending_hash_user = None
@@ -303,6 +313,10 @@ class TTPRaceHandler(RaceHandler):
         self.autumn_room = is_autumn_room(self.data)
         self.corto_room = is_corto_room(self.data)
         self.ttp_tournament_room = is_ttp_tournament_room(self.data)
+        # With the switch off TTPBot joins no such room, so nothing changes for its own.
+        self.community_room = community_rooms_enabled() and not any((
+            self.zora_room, self.ttp_scheduled_room, self.league_room, self.autumn_room,
+            self.corto_room, self.ttp_tournament_room))
         self.history_command_cutoff_utc = self._recent_room_history_cutoff()
 
         if self.ttp_scheduled_room:
@@ -1062,6 +1076,7 @@ class TTPRaceHandler(RaceHandler):
             or any(f'Welcome to {goal}!' in text for goal in seasons.goals())
             or 'Welcome to Triforce Triple Play!' in text
             or GENERIC_WELCOME_MESSAGE in text
+            or COMMUNITY_WELCOME_MESSAGE in text
             for text in bot_messages
         ) or (self.zora_room and any(zora.welcome_message(BOT_NAME) in text for text in bot_messages))
 
@@ -1079,6 +1094,8 @@ class TTPRaceHandler(RaceHandler):
                 await self.send_message(zora.welcome_message(BOT_NAME))
             elif self.ttp_scheduled_room:
                 await self.send_message(welcome_text(seasons.current(datetime.now(TIMEZONE))))
+            elif self.community_room:
+                await self.send_message(COMMUNITY_WELCOME_MESSAGE)
             else:
                 await self.send_message(GENERIC_WELCOME_MESSAGE)
             self.state['welcomed'] = True
@@ -1790,10 +1807,10 @@ class TTPRaceHandler(RaceHandler):
         """A season's random command: one of its three flagsets."""
         await self._roll_unknown_to_sahasrahbot(random.choice([entry['command'] for entry in season['flagsets']]), message)
 
-    def _season_help_lines(self):
-        """The !help lines for each season on file, oldest first."""
+    def _season_help_lines(self, chosen=None):
+        """The !help lines for each season given, or each on file, oldest first."""
         lines = []
-        for season in seasons.oldest_first():
+        for season in seasons.oldest_first() if chosen is None else chosen:
             tag = f'TTP{season["number"]}'
             lines.append(f'    !{season["randomCommand"]:<26} Random {season["goal"]} preset')
             lines.append(f'    {" / ".join("!" + entry["command"] for entry in season["flagsets"])}  {tag} presets directly')
@@ -2103,6 +2120,20 @@ class TTPRaceHandler(RaceHandler):
         """!help -- List available TTPBot commands."""
         if self.zora_room:
             await self.send_message(zora_help(BOT_NAME))
+            return
+        if self.community_room:
+            # Only what a community race uses. The rest still answers when typed.
+            await self.send_message('\n'.join([
+                'TTPBot commands:',
+                '  Seed rolling:',
+                '    !flags <flagstring>         Roll a seed with your flag string',
+                f'    !race <preset>              Roll a preset (list: {FLAGSETS_URL})',
+                *self._season_help_lines([seasons.current(datetime.now(TIMEZONE))]),
+                '    !cancel                     Clear the rolled seed to roll again',
+                "    !summary [flagstring]       Summarize flags (default: this room's seed)",
+                '  Also:',
+                '    !matchup <racer1> <racer2>  Head-to-head record from the Z1RR stats',
+            ]))
             return
         lines = [
             'TTPBot commands:',

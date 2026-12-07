@@ -53,6 +53,7 @@ ZORA_COMMANDS = frozenset({'flags', 'race', 'cancel', 'summary', 'help'})
 # A zora process refuses to start with any of these on: each is a z1r feature,
 # and switching one on for zora is a misconfiguration, never half a feature.
 Z1R_FEATURES = (
+    'TTPBOT_COMMUNITY_ROOMS',
     'TTPBOT_LEAGUE_ENABLED',
     'TTPBOT_LEAGUE_RESULTS_ENABLED',
     'TTPBOT_GRACE_ENABLED',
