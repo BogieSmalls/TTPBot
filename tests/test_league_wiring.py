@@ -70,7 +70,8 @@ class BuildLeagueSchedulerTests(unittest.TestCase):
             setattr(bot, builder, Mock(return_value=None))
         with patch('ttpbot.bot.flagset_registry.run', new=lambda: 'flagset-registry-marker'), \
              patch('ttpbot.bot.season_record.run', new=lambda: 'season-record-marker'), \
-             patch('ttpbot.bot.season_record.load_cache'):
+             patch('ttpbot.bot.season_record.load_cache'), \
+             patch('ttpbot.bot.council_settings.run', new=lambda: 'council-settings-marker'):
             bot.run()
         from ttpbot.booth_slate import ChannelSlate
         self.assertIsInstance(seen[0], ChannelSlate)
@@ -112,6 +113,9 @@ class RunReachesRunForeverTests(unittest.TestCase):
         record = patch('ttpbot.bot.season_record.run', new=lambda: 'season-record-marker')
         record.start()
         self.addCleanup(record.stop)
+        council = patch('ttpbot.bot.council_settings.run', new=lambda: 'council-settings-marker')
+        council.start()
+        self.addCleanup(council.stop)
 
     def test_a_broken_league_state_store_still_lets_ttp_scheduling_start(self):
         """The constraint that actually matters: TTP is unaffected."""
@@ -133,7 +137,7 @@ class RunReachesRunForeverTests(unittest.TestCase):
         self.assertTrue(bot.loop.run_forever_called)
         self.assertEqual(
             bot.loop.tasks,
-            ['reauthorize-marker', 'refresh-races-marker', 'race-scheduler-marker', 'flagset-registry-marker', 'season-record-marker'],
+            ['reauthorize-marker', 'council-settings-marker', 'refresh-races-marker', 'race-scheduler-marker', 'flagset-registry-marker', 'season-record-marker'],
         )
         bot.logger.error.assert_called()
 
@@ -150,10 +154,10 @@ class RunReachesRunForeverTests(unittest.TestCase):
         bot.run()
 
         self.assertTrue(bot.loop.run_forever_called)
-        self.assertEqual(len(bot.loop.tasks), 5)
+        self.assertEqual(len(bot.loop.tasks), 6)
         self.assertEqual(
             bot.loop.tasks,
-            ['reauthorize-marker', 'refresh-races-marker', 'race-scheduler-marker', 'flagset-registry-marker', 'season-record-marker'],
+            ['reauthorize-marker', 'council-settings-marker', 'refresh-races-marker', 'race-scheduler-marker', 'flagset-registry-marker', 'season-record-marker'],
         )
         # Verify _build_league_scheduler was never called
         bot._build_league_scheduler.assert_not_called()
@@ -175,10 +179,10 @@ class RunReachesRunForeverTests(unittest.TestCase):
         bot.run()
 
         self.assertTrue(bot.loop.run_forever_called)
-        self.assertEqual(len(bot.loop.tasks), 6)
+        self.assertEqual(len(bot.loop.tasks), 7)
         self.assertEqual(
             bot.loop.tasks,
-            ['reauthorize-marker', 'refresh-races-marker', 'race-scheduler-marker', 'flagset-registry-marker', 'season-record-marker', 'league-scheduler-marker'],
+            ['reauthorize-marker', 'council-settings-marker', 'refresh-races-marker', 'race-scheduler-marker', 'flagset-registry-marker', 'season-record-marker', 'league-scheduler-marker'],
         )
         # Verify _build_league_scheduler was called exactly once
         bot._build_league_scheduler.assert_called_once()

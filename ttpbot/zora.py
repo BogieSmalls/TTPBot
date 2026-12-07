@@ -112,6 +112,8 @@ def startup_problems(environ, config):
                 for key in Z1R_FEATURES if _on(env.get(key))]
     if getattr(config, 'discord_webhook_url', None):
         problems.append('TTPBOT_DISCORD_WEBHOOK_URL is set; a zora process posts no announcements')
+    if (env.get('Z1RR_TTPBOT_SETTINGS_URL') or '').strip():
+        problems.append("Z1RR_TTPBOT_SETTINGS_URL is set; Council's TTPBot switches are z1r's alone")
     data = (config.data_dir or '').rstrip('/')
     if data == Z1R_DATA or data.startswith(Z1R_DATA + '/'):
         problems.append("TTPBOT_DATA_DIR must be the zora service's own path")

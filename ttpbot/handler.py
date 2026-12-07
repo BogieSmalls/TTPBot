@@ -39,6 +39,7 @@ from .config import (
     Z1RR_DISCORD_URL,
     ZORA_PRESET_LIST,
 )
+from .council_settings import settings as council_settings
 from .paths import ensure_parent_dir, runtime_path
 from .room_policy import (
     room_identity, community_rooms_enabled, is_corto_room, is_autumn_room, is_league_room,
@@ -205,7 +206,13 @@ class TTPRaceHandler(RaceHandler):
     #: gives them no reference back to the bot, so shared state arrives here.
     grace_ledger = None
     tc_preferences = None
+    #: The environment's grace switches as TTPBot read them at startup. Council's
+    #: TTPBot settings override both once there are any (`_grace_now`).
+    grace_tracked = False
     grace_enforced = False
+    #: What this room is told before its start, fixed when the room begins so a
+    #: Council save mid-room cannot resend or skip one. Latest first.
+    reminder_schedule = REMINDER_SCHEDULE
 
     stop_at = ['cancelled', 'finished']
 
@@ -317,6 +324,7 @@ class TTPRaceHandler(RaceHandler):
             self.zora_room, self.ttp_scheduled_room, self.league_room, self.autumn_room,
             self.corto_room, self.ttp_tournament_room))
         self.history_command_cutoff_utc = self._recent_room_history_cutoff()
+        self.reminder_schedule = council_settings.reminders()
 
         if self.ttp_scheduled_room:
             self._determine_scheduled_time()
@@ -333,16 +341,15 @@ class TTPRaceHandler(RaceHandler):
                     # Race time is upcoming or just arrived - send reminders.
                     # Pre-mark reminders whose window is well past (>2 min ago)
                     # so a service restart doesn't dump all reminders at once.
-                    for minutes_before, _ in REMINDER_SCHEDULE:
+                    for minutes_before, _ in self.reminder_schedule:
                         if minutes_until < minutes_before - 2:
                             self.reminders_sent.add(minutes_before)
 
                     self.reminder_task = asyncio.ensure_future(self._reminder_loop())
 
-                if self.grace_ledger is not None:
-                    self.grace = GraceRace(
-                        self.scheduled_time, self.grace_ledger,
-                        enforce=self.grace_enforced)
+                ledger, enforce = self._grace_now()
+                if ledger is not None:
+                    self.grace = GraceRace(self.scheduled_time, ledger, enforce=enforce)
                     self.grace_task = asyncio.ensure_future(self._grace_loop())
                 # If past the start time: skip reminders but still welcome.
         else:
@@ -1080,7 +1087,7 @@ class TTPRaceHandler(RaceHandler):
         ) or (self.zora_room and any(zora.welcome_message(BOT_NAME) in text for text in bot_messages))
 
         # Check which reminders were already sent
-        for minutes_before, reminder_text in REMINDER_SCHEDULE:
+        for minutes_before, reminder_text in self.reminder_schedule:
             if any(reminder_text in text for text in bot_messages):
                 self.reminders_sent.add(minutes_before)
 
@@ -1196,14 +1203,14 @@ class TTPRaceHandler(RaceHandler):
                 seconds_until = (self.scheduled_time - now).total_seconds()
                 minutes_until = seconds_until / 60
 
-                for minutes_before, message in REMINDER_SCHEDULE:
+                for minutes_before, message in self.reminder_schedule:
                     if minutes_before not in self.reminders_sent:
                         if minutes_until <= minutes_before:
                             await self.send_message(message)
                             self.reminders_sent.add(minutes_before)
 
                 # All reminders sent and past start time
-                if len(self.reminders_sent) >= len(REMINDER_SCHEDULE):
+                if len(self.reminders_sent) >= len(self.reminder_schedule):
                     return
 
                 await asyncio.sleep(15)
@@ -1271,9 +1278,21 @@ class TTPRaceHandler(RaceHandler):
             self.logger.info('Grace: %s started early; %d racer(s) earn a minute',
                              self.data.get('name'), len(decision.earn))
 
+    def _grace_now(self):
+        """(ledger, enforce) for a room beginning now, or (None, False) with grace off.
+
+        Council's TTPBot settings when there are any, otherwise the environment
+        TTPBot started with. The ledger itself is built at startup whenever either
+        could switch it on.
+        """
+        if self.grace_ledger is None:
+            return None, False
+        tracked, enforced = council_settings.grace(self.grace_tracked, self.grace_enforced)
+        return (self.grace_ledger, enforced) if tracked else (None, False)
+
     async def ex_grace(self, args, message):
         """`!grace` - your own balance, or a named racer's for anyone."""
-        ledger = self.grace_ledger
+        ledger, _ = self._grace_now()
         if ledger is None:
             return
         if args:
