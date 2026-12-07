@@ -18,6 +18,7 @@ from ttpbot.provider import RacetimeProvider
 from ttpbot.room_policy import community_rooms_enabled
 
 from tests.test_handler_commands import FakeWebSocket, command_handler
+from tests.test_matchup import BOGIE, DROOIS, fake_api
 
 LOG = logging.getLogger('community-rooms-test')
 ON = {'TTPBOT_COMMUNITY_ROOMS': 'true'}
@@ -233,6 +234,27 @@ class Help(unittest.IsolatedAsyncioTestCase):
         await handler.ex_help([], {})
         for line in ('!optout', '!ttpbot', '!ttp4', '!z1rr', '!grace', '!schedule'):
             self.assertIn(line, handler.messages[0])
+
+
+class Matchup(unittest.IsolatedAsyncioTestCase):
+    """A community room knows the stats as Randometrics; TTPBot's own rooms keep "the Z1RR stats"."""
+
+    async def replies(self, community, racers, names=('nobody', 'bogie'), **api):
+        handler = community_handler()
+        handler.community_room = community
+        with patch('ttpbot.matchup.fetch_json', new=fake_api(racers, **api)):
+            await handler.ex_matchup(list(names), {})
+        return handler.messages
+
+    async def test_a_community_room_says_randometrics(self):
+        self.assertEqual(await self.replies(True, [BOGIE]), ['No racer named nobody in Randometrics.'])
+        self.assertEqual(await self.replies(True, [], down=True),
+                         ["Couldn't reach Randometrics right now. Try again in a bit."])
+        self.assertEqual(await self.replies(True, [BOGIE, DROOIS], ('bogie', 'droois'), summary={'common': 3}),
+                         ["Couldn't read Randometrics for that matchup right now."])
+
+    async def test_ttpbots_own_rooms_keep_the_z1rr_stats(self):
+        self.assertEqual(await self.replies(False, [BOGIE]), ['No racer named nobody in the Z1RR stats.'])
 
 
 class StandingIn(unittest.IsolatedAsyncioTestCase):

@@ -20,7 +20,7 @@ from .flag_summary import FlagStringError, decode as decode_flags, format_summar
 from .zora_summary import format_zora_summary, room_pair
 from .flagset_registry import reduce as reduce_word, registry, zora_registry
 from .grace import GRACE_START, STARTED, GraceRace, entrants_from
-from .matchup import matchup_reply
+from .matchup import RANDOMETRICS, Z1RR_STATS, matchup_reply
 
 from .config import (
     BOT_NAME,
@@ -1930,7 +1930,8 @@ class TTPRaceHandler(RaceHandler):
         if len(args) != 2:
             await self.send_message('Usage: !matchup <racer1> <racer2>')
             return
-        await self.send_message(await matchup_reply(args[0], args[1]))
+        source = RANDOMETRICS if self.community_room else Z1RR_STATS
+        await self.send_message(await matchup_reply(args[0], args[1], source=source))
 
     async def ex_z1rr(self, args, message):
         """!z1rr -- Show the Z1RR Discord invite."""
