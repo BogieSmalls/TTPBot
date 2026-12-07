@@ -308,7 +308,7 @@ class GraceRace:
                 'Force starting. Out of grace minutes and removed from the race: {}.'.format(names))
         else:
             decision.messages.append(
-                'Trial run: from the week of September 28 this race would have force '
+                'Trial run: with grace enforced, this race would have force '
                 'started now, removing {}. Nobody is removed today.'.format(names))
         return decision
 

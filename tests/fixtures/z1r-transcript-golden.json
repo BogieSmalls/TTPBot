@@ -210,16 +210,12 @@
   "seed_rolled": false
  },
  "z1r/casual-room !ttp4hopla": {
-  "messages": [
-   "Unknown preset \"ttp4hopla\". See https://z1rracing.com/flagsets/ for the list."
-  ],
+  "messages": [],
   "race_info": [],
   "seed_rolled": false
  },
  "z1r/casual-room !ttp4rr": {
-  "messages": [
-   "Unknown preset \"ttp4rr\". See https://z1rracing.com/flagsets/ for the list."
-  ],
+  "messages": [],
   "race_info": [],
   "seed_rolled": false
  },
@@ -552,16 +548,12 @@
   "seed_rolled": false
  },
  "z1r/scheduled-room !ttp4hopla": {
-  "messages": [
-   "Unknown preset \"ttp4hopla\". See https://z1rracing.com/flagsets/ for the list."
-  ],
+  "messages": [],
   "race_info": [],
   "seed_rolled": false
  },
  "z1r/scheduled-room !ttp4rr": {
-  "messages": [
-   "Unknown preset \"ttp4rr\". See https://z1rracing.com/flagsets/ for the list."
-  ],
+  "messages": [],
   "race_info": [],
   "seed_rolled": false
  },

@@ -981,7 +981,8 @@ class OtherRooms(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(handler.seed_rolled)
                 handler.sahasrahbot_present = True
                 await handler.chat_message({'message': {'message': '!ttp5uphill', 'user': {'name': 'x'}}})
-                self.assertEqual(said[-1], 'TTP5 Uphill Battle flags: {0} -- roll with !flags {0}'.format(UPHILL))
+                # No registry copy loaded here, so the shortcut stands in for the flagset's name.
+                self.assertEqual(said[-1], 'ttp5uphill flags: {0} -- roll with !flags {0}'.format(UPHILL))
                 count = len(said)
                 await handler.chat_message({'message': {'message': '!pick', 'user': {'name': 'x'}}})
                 await handler.chat_message({'message': {'message': '!ttp5', 'user': {'name': 'x'}}})

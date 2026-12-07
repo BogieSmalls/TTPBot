@@ -1,4 +1,3 @@
-import os
 import re
 
 from .config import (
@@ -6,6 +5,7 @@ from .config import (
     POST_SEASON_GOAL_NAME,
     POST_SEASON_ROOM_INFO_PREFIX, ZORA_CATEGORY_SLUG,
 )
+from .council_settings import settings as council_settings
 from .season_record import seasons
 
 
@@ -114,9 +114,14 @@ def tournament_name(event, edition):
 
 
 def ttp_tournament_enabled(environ=None):
-    """Z1RR_TTP_ENABLED, read the way the runner reads it: off unless it says on."""
-    value = (os.environ if environ is None else environ).get('Z1RR_TTP_ENABLED', '')
-    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+    """The TTP season tournament switch, read the way the runner reads it.
+
+    Council's TTPBot settings once there are any (council_settings), otherwise
+    Z1RR_TTP_ENABLED: off unless it says on. An explicit `environ` reads only that.
+    """
+    if environ is None:
+        return council_settings.tournament('ttp')
+    return environ.get('Z1RR_TTP_ENABLED', '').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 def community_rooms_enabled(environ=None):
@@ -125,10 +130,12 @@ def community_rooms_enabled(environ=None):
     SahasrahBot stopped joining z1r rooms at the end of November 2026. With this
     on, TTPBot joins the community's rooms as well as its own and answers seed
     commands there. When SahasrahBot speaks in a room, TTPBot steps aside, as
-    it always has.
+    it always has. Council's TTPBot settings decide it once there are any
+    (council_settings); an explicit `environ` reads only that.
     """
-    value = (os.environ if environ is None else environ).get('TTPBOT_COMMUNITY_ROOMS', '')
-    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+    if environ is None:
+        return council_settings.community_rooms()
+    return environ.get('TTPBOT_COMMUNITY_ROOMS', '').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 def is_own_room(race_data):
@@ -144,8 +151,8 @@ def is_ttp_tournament_room(race_data):
     The title starts with the season's room label. Either field may carry it:
     info_user is ours, and SahasrahBot overwrites info_bot when it rolls.
 
-    With Z1RR_TTP_ENABLED off (the rollback) no room is one: TTPBot does not
-    join it, or answers its pick commands, after the restart that loads the switch.
+    With the tournament switched off (the rollback) no room is one: TTPBot does
+    not join it, or answer its pick commands, once it has the switch.
     """
     if not ttp_tournament_enabled():
         return False
