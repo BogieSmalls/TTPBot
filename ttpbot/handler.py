@@ -20,7 +20,7 @@ from .flag_summary import FlagStringError, decode as decode_flags, format_summar
 from .zora_summary import format_zora_summary, room_pair
 from .flagset_registry import reduce as reduce_word, registry, zora_registry
 from .grace import GRACE_START, STARTED, GraceRace, entrants_from
-from .matchup import matchup_reply
+from .matchup import RANDOMETRICS, Z1RR_STATS, matchup_reply
 
 from .config import (
     BOT_NAME,
@@ -29,20 +29,19 @@ from .config import (
     LEAGUE_ROOM_INFO_PREFIX,
     LEAGUE_WEEKS,
     PRESET_ALIASES,
-    PRESET_NAMES,
     REMINDER_SCHEDULE,
     TTP2_PRESETS,
     TTP3_PRESETS,
     TTP4_PRESETS,
-    TTP5_PRESETS,
     TIMEZONE,
     Z1RR_DISCORD_URL,
     ZORA_PRESET_LIST,
 )
+from .council_settings import settings as council_settings
 from .paths import ensure_parent_dir, runtime_path
 from .room_policy import (
-    room_identity, is_corto_room, is_autumn_room, is_league_room, is_ttp_scheduled_room,
-    is_ttp_tournament_room, is_zora_room,
+    room_identity, community_rooms_enabled, is_corto_room, is_autumn_room, is_league_room,
+    is_ttp_scheduled_room, is_ttp_tournament_room, is_zora_room,
 )
 from .schedule import find_nearest_scheduled_race, get_todays_remaining_races
 from .season_record import flags_text, info_text, seasons, welcome_text
@@ -65,12 +64,20 @@ NO_FLAGSETS = "This tournament has no frozen flagsets yet, so picks can't run he
 # Real flag strings are 30 or more characters. Vanilla, the one short exception, is registered.
 MIN_FLAG_STRING_LENGTH = 19
 PRESET_LIST = 'See https://z1rracing.com/flagsets/ for the list.'
+#: Shortcuts SahasrahBot rolls itself, so with it in the room TTPBot says nothing
+#: rather than hand over the flags. Every other shortcut hands them over.
+SAHASRAHBOT_ROLLS = frozenset({'ttp4rp', 'ttp4hopla', 'ttp4consternation'})
 CHAT_LOG_DIR = runtime_path('chat_logs')
 LEARNED_ALIASES_FILE = runtime_path('learned_aliases.json')
 RECENT_ROOM_HISTORY_WINDOW = timedelta(seconds=90)
 GENERIC_WELCOME_MESSAGE = (
     "Hi, I'm TTPBot. I can help with seed rolling, hash confirmation, "
     "and Z1RR links. Type !help to see available commands."
+)
+#: A community room's, when TTPBOT_COMMUNITY_ROOMS has TTPBot stand in for SahasrahBot.
+COMMUNITY_WELCOME_MESSAGE = (
+    "Hi, I'm TTPBot. I can help with seed rolling, hash confirmation, "
+    "and more. Type !help to see available commands."
 )
 
 
@@ -200,7 +207,13 @@ class TTPRaceHandler(RaceHandler):
     #: gives them no reference back to the bot, so shared state arrives here.
     grace_ledger = None
     tc_preferences = None
+    #: The environment's grace switches as TTPBot read them at startup. Council's
+    #: TTPBot settings override both once there are any (`_grace_now`).
+    grace_tracked = False
     grace_enforced = False
+    #: What this room is told before its start, fixed when the room begins so a
+    #: Council save mid-room cannot resend or skip one. Latest first.
+    reminder_schedule = REMINDER_SCHEDULE
 
     stop_at = ['cancelled', 'finished']
 
@@ -223,6 +236,9 @@ class TTPRaceHandler(RaceHandler):
     #: A room in ZORA's own category (ttpbot/zora.py): TTPBot's seed commands
     #: with a ZORA flag string, and nothing else.
     zora_room = False
+    #: A z1r room none of TTPBot's automations opened, joined because
+    #: TTPBOT_COMMUNITY_ROOMS has it stand in for SahasrahBot.
+    community_room = False
     #: A list while waiting for the first history, None once commands can run.
     _pending_commands = None
     _command_ids = None
@@ -248,6 +264,7 @@ class TTPRaceHandler(RaceHandler):
         self.corto_room = False
         self.ttp_tournament_room = False
         self.zora_room = False
+        self.community_room = False
         self.reminder_task = None
         self.pending_hash = None
         self.pending_hash_user = None
@@ -303,7 +320,12 @@ class TTPRaceHandler(RaceHandler):
         self.autumn_room = is_autumn_room(self.data)
         self.corto_room = is_corto_room(self.data)
         self.ttp_tournament_room = is_ttp_tournament_room(self.data)
+        # With the switch off TTPBot joins no such room, so nothing changes for its own.
+        self.community_room = community_rooms_enabled() and not any((
+            self.zora_room, self.ttp_scheduled_room, self.league_room, self.autumn_room,
+            self.corto_room, self.ttp_tournament_room))
         self.history_command_cutoff_utc = self._recent_room_history_cutoff()
+        self.reminder_schedule = council_settings.reminders()
 
         if self.ttp_scheduled_room:
             self._determine_scheduled_time()
@@ -320,16 +342,15 @@ class TTPRaceHandler(RaceHandler):
                     # Race time is upcoming or just arrived - send reminders.
                     # Pre-mark reminders whose window is well past (>2 min ago)
                     # so a service restart doesn't dump all reminders at once.
-                    for minutes_before, _ in REMINDER_SCHEDULE:
+                    for minutes_before, _ in self.reminder_schedule:
                         if minutes_until < minutes_before - 2:
                             self.reminders_sent.add(minutes_before)
 
                     self.reminder_task = asyncio.ensure_future(self._reminder_loop())
 
-                if self.grace_ledger is not None:
-                    self.grace = GraceRace(
-                        self.scheduled_time, self.grace_ledger,
-                        enforce=self.grace_enforced)
+                ledger, enforce = self._grace_now()
+                if ledger is not None:
+                    self.grace = GraceRace(self.scheduled_time, ledger, enforce=enforce)
                     self.grace_task = asyncio.ensure_future(self._grace_loop())
                 # If past the start time: skip reminders but still welcome.
         else:
@@ -1062,11 +1083,12 @@ class TTPRaceHandler(RaceHandler):
             or any(f'Welcome to {goal}!' in text for goal in seasons.goals())
             or 'Welcome to Triforce Triple Play!' in text
             or GENERIC_WELCOME_MESSAGE in text
+            or COMMUNITY_WELCOME_MESSAGE in text
             for text in bot_messages
         ) or (self.zora_room and any(zora.welcome_message(BOT_NAME) in text for text in bot_messages))
 
         # Check which reminders were already sent
-        for minutes_before, reminder_text in REMINDER_SCHEDULE:
+        for minutes_before, reminder_text in self.reminder_schedule:
             if any(reminder_text in text for text in bot_messages):
                 self.reminders_sent.add(minutes_before)
 
@@ -1079,6 +1101,8 @@ class TTPRaceHandler(RaceHandler):
                 await self.send_message(zora.welcome_message(BOT_NAME))
             elif self.ttp_scheduled_room:
                 await self.send_message(welcome_text(seasons.current(datetime.now(TIMEZONE))))
+            elif self.community_room:
+                await self.send_message(COMMUNITY_WELCOME_MESSAGE)
             else:
                 await self.send_message(GENERIC_WELCOME_MESSAGE)
             self.state['welcomed'] = True
@@ -1180,14 +1204,14 @@ class TTPRaceHandler(RaceHandler):
                 seconds_until = (self.scheduled_time - now).total_seconds()
                 minutes_until = seconds_until / 60
 
-                for minutes_before, message in REMINDER_SCHEDULE:
+                for minutes_before, message in self.reminder_schedule:
                     if minutes_before not in self.reminders_sent:
                         if minutes_until <= minutes_before:
                             await self.send_message(message)
                             self.reminders_sent.add(minutes_before)
 
                 # All reminders sent and past start time
-                if len(self.reminders_sent) >= len(REMINDER_SCHEDULE):
+                if len(self.reminders_sent) >= len(self.reminder_schedule):
                     return
 
                 await asyncio.sleep(15)
@@ -1255,9 +1279,21 @@ class TTPRaceHandler(RaceHandler):
             self.logger.info('Grace: %s started early; %d racer(s) earn a minute',
                              self.data.get('name'), len(decision.earn))
 
+    def _grace_now(self):
+        """(ledger, enforce) for a room beginning now, or (None, False) with grace off.
+
+        Council's TTPBot settings when there are any, otherwise the environment
+        TTPBot started with. The ledger itself is built at startup whenever either
+        could switch it on.
+        """
+        if self.grace_ledger is None:
+            return None, False
+        tracked, enforced = council_settings.grace(self.grace_tracked, self.grace_enforced)
+        return (self.grace_ledger, enforced) if tracked else (None, False)
+
     async def ex_grace(self, args, message):
         """`!grace` - your own balance, or a named racer's for anyone."""
-        ledger = self.grace_ledger
+        ledger, _ = self._grace_now()
         if ledger is None:
             return
         if args:
@@ -1760,90 +1796,18 @@ class TTPRaceHandler(RaceHandler):
         preset = random.choice(TTP4_PRESETS)
         await self.ex_race([preset], message)
 
-    async def ex_ttp4rp(self, args, message):
-        """!ttp4rp -- Roll the TTP4 Random% Remastered preset."""
-        if self.sahasrahbot_present:
-            return
-        await self.ex_race(['ttp4rp'], message)
-
-    async def ex_ttp4hopla(self, args, message):
-        """!ttp4hopla -- Roll the TTP4 Hopla Remastered preset."""
-        if self.sahasrahbot_present:
-            return
-        await self.ex_race(['ttp4hopla'], message)
-
-    async def ex_ttp4consternation(self, args, message):
-        """!ttp4consternation -- Roll the TTP4 Consternation Remastered preset."""
-        if self.sahasrahbot_present:
-            return
-        await self.ex_race(['ttp4consternation'], message)
-
-    async def ex_ttp5(self, args, message):
-        """!ttp5 -- Roll a random TTP Season 5 preset."""
-        season = seasons.by_random_command('ttp5')
-        if season:
-            await self._roll_season_random(season, message)
-        else:
-            await self._roll_unknown_to_sahasrahbot(random.choice(TTP5_PRESETS), message)
-
     async def _roll_season_random(self, season, message):
         """A season's random command: one of its three flagsets."""
         await self._roll_unknown_to_sahasrahbot(random.choice([entry['command'] for entry in season['flagsets']]), message)
 
-    def _season_help_lines(self):
-        """The !help lines for each season on file, oldest first."""
+    def _season_help_lines(self, chosen=None):
+        """The !help lines for each season given, or each on file, oldest first."""
         lines = []
-        for season in seasons.oldest_first():
+        for season in seasons.oldest_first() if chosen is None else chosen:
             tag = f'TTP{season["number"]}'
             lines.append(f'    !{season["randomCommand"]:<26} Random {season["goal"]} preset')
             lines.append(f'    {" / ".join("!" + entry["command"] for entry in season["flagsets"])}  {tag} presets directly')
         return lines
-
-    async def ex_ttp5uphill(self, args, message):
-        """!ttp5uphill -- Roll the TTP5 Uphill Battle preset."""
-        await self._roll_unknown_to_sahasrahbot('ttp5uphill', message)
-
-    async def ex_ttp5muffle(self, args, message):
-        """!ttp5muffle -- Roll the TTP5 Muffle Rug preset."""
-        await self._roll_unknown_to_sahasrahbot('ttp5muffle', message)
-
-    async def ex_ttp5pick5(self, args, message):
-        """!ttp5pick5 -- Roll the TTP5 Pick 5 preset."""
-        await self._roll_unknown_to_sahasrahbot('ttp5pick5', message)
-
-    async def ex_tc34(self, args, message):
-        """!tc34 -- Roll the Torneo Corto #34 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc34', message)
-
-    async def ex_tc33(self, args, message):
-        """!tc33 -- Roll the Torneo Corto #33 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc33', message)
-
-    async def ex_tc32(self, args, message):
-        """!tc32 -- Roll the Torneo Corto #32 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc32', message)
-
-    async def ex_tc31(self, args, message):
-        """!tc31 -- Roll the Torneo Corto #31 flagset."""
-        await self._roll_unknown_to_sahasrahbot('tc31', message)
-
-    # Spelled out, for anybody who would rather type the whole thing. Both
-    # forms are also presets, so !race tc34 and !summary tc34 already work.
-    async def ex_torneocorto34(self, args, message):
-        """!torneocorto34 -- Same as !tc34."""
-        await self.ex_tc34(args, message)
-
-    async def ex_torneocorto33(self, args, message):
-        """!torneocorto33 -- Same as !tc33."""
-        await self.ex_tc33(args, message)
-
-    async def ex_torneocorto32(self, args, message):
-        """!torneocorto32 -- Same as !tc32."""
-        await self.ex_tc32(args, message)
-
-    async def ex_torneocorto31(self, args, message):
-        """!torneocorto31 -- Same as !tc31."""
-        await self.ex_tc31(args, message)
 
     async def _roll_unknown_to_sahasrahbot(self, preset, message):
         """Roll a preset SahasrahBot has no command for.
@@ -1859,7 +1823,7 @@ class TTPRaceHandler(RaceHandler):
             await self.send_message(f'Unknown preset "{preset}". {PRESET_LIST}')
             return
         if self.sahasrahbot_present:
-            await self._hand_off_flags(registry.name_of(flags) or PRESET_NAMES.get(PRESET_ALIASES.get(preset, preset), preset), flags)
+            await self._hand_off_flags(registry.name_of(flags) or preset, flags)
             return
         await self.ex_race([preset], message)
 
@@ -1914,7 +1878,8 @@ class TTPRaceHandler(RaceHandler):
         if len(args) != 2:
             await self.send_message('Usage: !matchup <racer1> <racer2>')
             return
-        await self.send_message(await matchup_reply(args[0], args[1]))
+        source = RANDOMETRICS if self.community_room else Z1RR_STATS
+        await self.send_message(await matchup_reply(args[0], args[1], source=source))
 
     async def ex_z1rr(self, args, message):
         """!z1rr -- Show the Z1RR Discord invite."""
@@ -1984,6 +1949,8 @@ class TTPRaceHandler(RaceHandler):
             if season:
                 await self._roll_season_random(season, message)
             elif registry.is_shortcut(command):
+                if self.sahasrahbot_present and reduce_word(command) in SAHASRAHBOT_ROLLS:
+                    return
                 # A preset shortcut posts the flags when SahasrahBot is present.
                 await self._roll_unknown_to_sahasrahbot(command, message)
         except Exception:
@@ -2104,6 +2071,18 @@ class TTPRaceHandler(RaceHandler):
         if self.zora_room:
             await self.send_message(zora_help(BOT_NAME))
             return
+        if self.community_room:
+            # Only what a community race uses. The rest still answers when typed.
+            await self.send_message('\n'.join([
+                'TTPBot commands:',
+                '    !flags <flagstring>         Roll a seed with your flag string',
+                '    !race <preset>              Roll a preset',
+                *self._season_help_lines([seasons.current(datetime.now(TIMEZONE))]),
+                '    !cancel                     Clear the rolled seed to roll again',
+                "    !summary <flagstring>       Summarize flags (default: this room's seed)",
+                '    !matchup <racer1> <racer2>  Head-to-head record from Randometrics',
+            ]))
+            return
         lines = [
             'TTPBot commands:',
             '  TC qualifiers: !optout sits out this TC bracket; !optin undoes it before offers start.',
@@ -2124,20 +2103,8 @@ class TTPRaceHandler(RaceHandler):
             '    !schedule                   Today\'s remaining race times',
             f'    !info                       {seasons.current(datetime.now(TIMEZONE))["goal"]} details',
             '    !ttpflags                   TTP flagset details',
-            '    !matchup <racer1> <racer2>  Head-to-head record from the Z1RR stats',
+            '    !matchup <racer1> <racer2>  Head-to-head record from Randometrics',
             '    !z1rr                       Z1RR Discord invite',
             '    !grace [name]               Grace minutes left before a forced start',
         ]
         await self.send_message('\n'.join(lines))
-
-
-def _alias_command(preset):
-    async def command(self, args, message):
-        await self._roll_unknown_to_sahasrahbot(preset, message)
-    command.__doc__ = f'Roll the {preset} preset.'
-    return command
-
-
-# Each alias is a command of its own, e.g. !ttp4rr rolls ttp4rp.
-for _alias in PRESET_ALIASES:
-    setattr(TTPRaceHandler, f'ex_{_alias}', _alias_command(_alias))

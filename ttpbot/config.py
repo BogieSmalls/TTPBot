@@ -197,7 +197,9 @@ HASH_ALIASES_MULTI = {
     'magic key': 'AnyKey',
 }
 
-# Named seed presets for Z1R.
+# The flag registry's floor: friendly names for flag strings, used only until a
+# copy of z1rracing.com/flagsets.json has ever loaded (flagset_registry). Council's
+# Flagsets tool owns presets; a new or changed one belongs there, not here.
 SEED_PRESETS = {
     'abns22_swiss':      'oIbnPfPb01HJEAN8LBIMmlBWz!gGeqNjpYphk',
     'abns22_bracket':    '143oNtDD4RQLqGPLpaSfjC2AnRmLOpqFAW5QT4',
@@ -239,34 +241,16 @@ SEED_PRESETS = {
     'tc31':              '248ktImaOpBMdBuEa3O1bTV!bsd!zkRgztHzXub',
 }
 
-# Presets used by !ttp2 / !ttp3 / !ttp4 random pickers
+# Shortcuts !ttp2 / !ttp3 / !ttp4 pick from. !ttp5 is the season record's.
 TTP2_PRESETS = [
     'bettypls', 'excavator', 'jesscherk', 'magsrush',
     'babysfirsthdn', 'walkitin', 'swordlessplus',
 ]
 TTP3_PRESETS = ['power', 'courage', 'wisdom']
 TTP4_PRESETS = ['ttp4rp', 'ttp4hopla', 'ttp4consternation']
-TTP5_PRESETS = ['ttp5uphill', 'ttp5muffle', 'ttp5pick5']
 
-# Full names, for the hand-off message posted when SahasrahBot is present.
-PRESET_NAMES = {
-    'rr2026': '2026 Rookie Rumble',
-    'sgl26ip': '2026 SGLive Onsite Flags',
-    'tc34': 'Torneo Corto #34',
-    'tc33': 'Torneo Corto #33',
-    'tc32': 'Torneo Corto #32',
-    'tc31': 'Torneo Corto #31',
-    'ttp4rp': 'TTP4 Random% Remastered',
-    'ttp4hopla': 'TTP4 Hopla Remastered',
-    'ttp4consternation': 'TTP4 Consternation Remastered',
-    'ttp5uphill': 'TTP5 Uphill Battle',
-    'ttp5muffle': 'TTP5 Muffle Rug',
-    'ttp5pick5': 'TTP5 Pick 5',
-}
-
-# Other names for a preset. Each is also a !command, and !race and !summary
-# accept them. SahasrahBot knows none of them, so with SahasrahBot present
-# these hand over the flags rather than stay silent.
+# Other names for a preset, part of the same floor; Council keeps them as
+# shortcuts. Each is a !command, and !race and !summary accept them.
 PRESET_ALIASES = {
     # For anybody who would rather type it out than remember the short form.
     'torneocorto34': 'tc34',
@@ -287,7 +271,9 @@ PRESET_ALIASES = {
 
 # Z1RR League weekly flagsets, copied from the week headers on the Matchups
 # tab (DEFAULT_MATCHUPS_URL). Week 8 is championship week with various flags,
-# so it has no single preset. !leagueweekN rolls these; !race leagueweekN too.
+# so it has no single preset. !leagueweekN rolls these exact strings, pinned to
+# what each week raced: a registry flagset follows its latest string, and one
+# string cannot sit in two flagsets. !race leagueweekN follows the registry.
 LEAGUE_WEEKS = {
     1: ('TTP3 Wisdom', 'oIbnPfPb0mR7ggY12zwI0QNIY620UnhU8kiC3'),
     2: ('TTP3 Power', '143oNtDD4PAvBt5G8xyCFu5kwp7tS8vUBVpiZY'),

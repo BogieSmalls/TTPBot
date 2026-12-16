@@ -28,6 +28,14 @@ def command_handler():
     return handler
 
 
+async def say(handler, text):
+    """Type a command in chat, as a racer would. Presets are shortcuts, with no method."""
+    if not hasattr(handler, 'state'):
+        handler.state = {}
+    with patch('ttpbot.handler.asyncio.sleep', new=AsyncMock()):
+        await handler.chat_message({'message': {'message': text, 'message_plain': text, 'user': {'name': 'Racer'}}})
+
+
 class FakeWebSocket:
     def __init__(self):
         self.sent = []
@@ -210,7 +218,7 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
             await handler.ex_race(['ttp4rp'], {})
             await handler.ex_flags(['abc'], {})
             await handler.ex_ttp4([], {})
-            await handler.ex_ttp4rp([], {})
+            await say(handler, '!ttp4rp')
 
         self.assertEqual(handler.messages, [])
         self.assertEqual(handler.race_info_updates, [])
@@ -447,8 +455,7 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
     async def test_torneo_corto_rolls_the_editions_flagset(self):
         handler = command_handler()
 
-        with patch('ttpbot.handler.asyncio.sleep', new=AsyncMock()):
-            await handler.ex_tc33([], {})
+        await say(handler, '!tc33')
 
         self.assertTrue(handler.seed_rolled)
         self.assertRegex(
@@ -461,8 +468,7 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
         from ttpbot.flag_summary import format_summary
         handler = command_handler()
 
-        with patch('ttpbot.handler.asyncio.sleep', new=AsyncMock()):
-            await handler.ex_tc34([], {})
+        await say(handler, '!tc34')
 
         self.assertRegex(
             handler.messages[0],
@@ -479,14 +485,15 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_torneo_corto_hands_sahasrahbot_the_flags(self):
         # SahasrahBot has no Torneo Corto presets, so silence would leave no roll.
+        # Before any copy of the registry loads there is no full name to give.
         handler = command_handler()
         handler.sahasrahbot_present = True
 
-        await handler.ex_tc33([], {})
+        await say(handler, '!tc33')
 
         self.assertFalse(handler.seed_rolled)
         self.assertEqual(handler.messages, [
-            'Torneo Corto #33 flags: oIbnPfPb0mR7ggXWkGxc3qVN!8mpdjauom05j'
+            'tc33 flags: oIbnPfPb0mR7ggXWkGxc3qVN!8mpdjauom05j'
             ' -- roll with !flags oIbnPfPb0mR7ggXWkGxc3qVN!8mpdjauom05j'
         ])
 
@@ -494,23 +501,24 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
         handler = command_handler()
         handler.sahasrahbot_present = True
 
-        await handler.ex_torneocorto31([], {})
+        await say(handler, '!torneocorto31')
 
-        self.assertIn('Torneo Corto #31 flags:', handler.messages[0])
+        self.assertIn('flags: 248ktImaOpBMdBuEa3O1bTV!bsd!zkRgztHzXub', handler.messages[0])
 
-    def test_every_torneo_corto_preset_has_a_command_and_decodes(self):
-        from ttpbot.config import PRESET_ALIASES, PRESET_NAMES, SEED_PRESETS
+    def test_every_torneo_corto_preset_is_a_shortcut_and_decodes(self):
+        from ttpbot.config import PRESET_ALIASES, SEED_PRESETS
         from ttpbot.flag_summary import format_summary
+        from ttpbot.flagset_registry import FlagsetRegistry
 
+        floor = FlagsetRegistry('https://z1rracing.test/flagsets.json', None, SEED_PRESETS, PRESET_ALIASES)
         editions = [31, 32, 33, 34]
         for edition in editions:
             preset = 'tc%d' % edition
             self.assertIn(preset, SEED_PRESETS)
-            self.assertEqual(PRESET_NAMES[preset], 'Torneo Corto #%d' % edition)
-            self.assertTrue(hasattr(TTPRaceHandler, 'ex_' + preset))
+            self.assertTrue(floor.is_shortcut(preset))
             # Spelled out resolves both as a command and as a !race preset.
-            self.assertTrue(hasattr(TTPRaceHandler, 'ex_torneocorto%d' % edition))
-            self.assertEqual(PRESET_ALIASES['torneocorto%d' % edition], preset)
+            self.assertTrue(floor.is_shortcut('torneocorto%d' % edition))
+            self.assertEqual(floor.resolve('torneocorto%d' % edition), SEED_PRESETS[preset])
             format_summary(SEED_PRESETS[preset])
 
         # Each edition is its own flagset; a copy-paste slip would make two the same.

@@ -41,7 +41,7 @@ class AutumnBroadcastRequestTests(unittest.TestCase):
     def test_booth_title_names_the_bracket_round_and_both_finals(self):
         for match_id, label in [('W3-2', 'Winners Bracket: Round 3'),
                                 ('L4-1', 'Losers Bracket: Round 4'),
-                                ('GF-1', 'Grand Final'), ('GF-2', 'Grand Final Reset')]:
+                                ('GF-1', 'Grand Final'), ('GF-2', 'Grand Final: Deciding Race')]:
             with self.subTest(match_id=match_id):
                 race = replace(self.race, match_id=match_id,
                                identity=RaceIdentity('autumn', match_id, 1, '2026'))

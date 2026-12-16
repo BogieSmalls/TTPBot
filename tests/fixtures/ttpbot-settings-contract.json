@@ -1,0 +1,52 @@
+{
+  "_comment": "One contract for every copy of the TTPBot settings check. Owned by Z1RR.Data; other repos copy this file unchanged. `base` is a whole valid published snapshot (the record's value with schemaVersion, revision and updatedAt beside it); each invalid row applies `change` (dotted path to new value; null removes the field) to it and names a word its problem must contain.",
+  "base": {
+    "schemaVersion": 1,
+    "revision": 3,
+    "updatedAt": "2026-12-07T21:00:00.000Z",
+    "communityRooms": true,
+    "tournaments": {
+      "autumn": true,
+      "corto": true,
+      "ttp": false
+    },
+    "grace": {
+      "enabled": true,
+      "enforced": false
+    },
+    "reminders": [
+      {
+        "minutesBefore": 10,
+        "message": "Reminder: Please roll the seed if you haven't already!"
+      },
+      {
+        "minutesBefore": 5,
+        "message": "5 minutes to race time! Please get your streams ready and ready up!"
+      },
+      {
+        "minutesBefore": 1,
+        "message": "1 minute to race time! Please get your streams ready and ready up!"
+      },
+      {
+        "minutesBefore": 0,
+        "message": "Race time! Please ready up. Let's be respectful of everyone's time."
+      }
+    ]
+  },
+  "invalid": [
+    {"why": "another schema", "change": {"schemaVersion": 2}, "problem": "schema"},
+    {"why": "nothing saved yet", "change": {"revision": 0}, "problem": "revision"},
+    {"why": "a switch written as text", "change": {"communityRooms": "true"}, "problem": "communityRooms"},
+    {"why": "no stand-in switch", "change": {"communityRooms": null}, "problem": "communityRooms"},
+    {"why": "a tournament missing", "change": {"tournaments.ttp": null}, "problem": "tournaments"},
+    {"why": "a tournament nobody runs", "change": {"tournaments.league": true}, "problem": "tournaments"},
+    {"why": "grace enforced but not tracked", "change": {"grace.enabled": false, "grace.enforced": true}, "problem": "enforced"},
+    {"why": "a reminder after the start", "change": {"reminders.0.minutesBefore": -1}, "problem": "minutes before"},
+    {"why": "a reminder over an hour early", "change": {"reminders.0.minutesBefore": 61}, "problem": "minutes before"},
+    {"why": "two reminders at one time", "change": {"reminders.1.minutesBefore": 10}, "problem": "two reminders"},
+    {"why": "an empty reminder", "change": {"reminders.2.message": "  "}, "problem": "message"},
+    {"why": "a reminder on two lines", "change": {"reminders.2.message": "Ready up!\nNow."}, "problem": "message"},
+    {"why": "a reminder too long for chat", "change": {"reminders.3.message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "problem": "message"},
+    {"why": "reminders out of order", "change": {"reminders.0.minutesBefore": 0, "reminders.3.minutesBefore": 10}, "problem": "latest first"}
+  ]
+}

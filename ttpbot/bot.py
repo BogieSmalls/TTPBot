@@ -19,8 +19,10 @@ from .handler import TTPRaceHandler
 from .paths import data_dir as configured_data_dir, runtime_path
 from .schedule import get_upcoming_races, race_goal_for_time, race_info_for_time, slate_date, slot_name
 from .season_record import seasons as season_record
-from .room_policy import (
-    is_corto_room, is_autumn_room, is_league_room, is_ttp_scheduled_room, is_ttp_tournament_room,
+from .council_settings import settings as council_settings
+from .room_policy import (  # noqa: F401 -- preflight and tests import these from here
+    community_rooms_enabled, is_corto_room, is_autumn_room, is_league_room, is_own_room,
+    is_ttp_scheduled_room, is_ttp_tournament_room,
 )
 from .state import DestinationStateStore, UNCERTAIN_RACE
 from . import rehearsal
@@ -106,13 +108,16 @@ class TTPBot(Bot):
         # above, so the ledger lands beside the other state files.
         self.grace_enforced = grace_enforced
         self.grace_ledger = None
-        if grace_enabled:
+        # Built whenever Council can switch grace on, so a switch needs no
+        # restart; each room asks council_settings whether to use it.
+        if grace_enabled or council_settings.configured:
             from .grace import GraceLedger
             self.grace_ledger = GraceLedger(
                 os.path.join(self.data_dir, 'grace.json'),
                 grace_season or 'default', self.logger)
         # Handlers are built by racetime_bot with no link back here.
         TTPRaceHandler.grace_ledger = self.grace_ledger
+        TTPRaceHandler.grace_tracked = bool(grace_enabled)
         TTPRaceHandler.grace_enforced = grace_enforced
         TTPRaceHandler.results_recorder = self._build_results_recorder()
         TTPRaceHandler.autumn_results = None
@@ -165,10 +170,11 @@ class TTPBot(Bot):
         return rehearsal.own_room_names(getattr(getattr(runner, 'scheduler', None), 'created', None))
 
     def should_handle(self, race_data):
-        """Handle only rooms this bot scheduled.
+        """Handle the rooms this bot scheduled, and the community's when standing in.
 
         The z1r category on racetime.gg is shared with the wider Z1R
-        community, so TTPBot stays out of races it did not open. A rehearsal
+        community, so TTPBot stays out of races it did not open unless
+        TTPBOT_COMMUNITY_ROOMS has it stand in for SahasrahBot. A rehearsal
         copy goes further: only the rooms its own engine had it open.
         """
         if not super().should_handle(race_data):
@@ -178,9 +184,7 @@ class TTPBot(Bot):
             return True
         if rehearsal.enabled():
             return race_data.get('name') in self._own_rooms()
-        return (is_ttp_scheduled_room(race_data) or is_league_room(race_data)
-                or is_autumn_room(race_data) or is_corto_room(race_data)
-                or is_ttp_tournament_room(race_data))
+        return community_rooms_enabled() or is_own_room(race_data)
 
     def _zora_mode(self):
         """Whether this process serves ZORA's own category (ttpbot/zora.py)."""
@@ -321,15 +325,16 @@ class TTPBot(Bot):
         return self._build_tournament_runner("ttp")
 
     def _build_tournament_runner(self, event):
-        """Construct the Autumn runner, or None if it cannot start.
+        """Construct a tournament runner, or None if it cannot start.
 
-        Off unless `Z1RR_AUTUMN_ENABLED` says otherwise, and off anyway without
-        the engine token. Never fatal: a tournament that cannot start must leave
-        the League and TTP exactly as they were, which is why this is its own try
-        and its own log line.
+        Off unless `Z1RR_<EVENT>_ENABLED` says otherwise, and off anyway without
+        the engine token. With Council's TTPBot settings configured it is built
+        whenever the engine is, and each tick asks council_settings whether the
+        tournament is switched on, so Council turns it on or off without a restart.
+        Never fatal: a tournament that cannot start must leave the League and TTP
+        exactly as they were, which is why this is its own try and its own log line.
         """
-        if (os.environ.get('Z1RR_{}_ENABLED'.format(event.upper()), '').strip().lower()
-                not in ('1', 'true', 'yes', 'on')):
+        if not (council_settings.configured or council_settings.tournament(event)):
             return None
         try:
             from .autumn.wiring import build_autumn_runner
@@ -344,6 +349,8 @@ class TTPBot(Bot):
             }
             runner = build_autumn_runner(os.environ, self, self.logger,
                                          stores=stores, event=event)
+            if runner.scheduler is not None:
+                runner.scheduler.enabled = lambda: council_settings.tournament(event)
             setattr(TTPRaceHandler, event + '_results', runner.results)
             if event == 'ttp' and runner.configured:
                 # Picks in the room: the engine, Live Ops, and the room URL the
@@ -417,7 +424,16 @@ class TTPBot(Bot):
         if self._zora_mode():
             self._run_zora()
             return
+        # Council's switches, before anything asks one: the last good copy, then every minute.
+        council_settings.load_cache()
+        self.loop.create_task(council_settings.run())
         self.loop.create_task(self.refresh_races())
+        if council_settings.configured or community_rooms_enabled():
+            # refresh_races reads the public list, which leaves unlisted rooms out.
+            # With Council's switch the scan runs always, and skips a pass while off.
+            self.logger.info('Standing in for SahasrahBot: %s', 'joining every room in {}'.format(
+                self.provider.category) if community_rooms_enabled() else 'off for now (Council can switch it on)')
+            self.loop.create_task(self.join_category_rooms())
         self.loop.create_task(self.race_scheduler())
         self.loop.create_task(flagset_registry.run())
         self.loop.create_task(season_record.run())
@@ -434,15 +450,15 @@ class TTPBot(Bot):
         self.nightly = self._build_nightly_booths(getattr(scheduler, 'crew', None))
         autumn = self._build_autumn_runner()
         if autumn is not None:
-            self.logger.info('Autumn tournament scheduling is enabled')
+            self.logger.info('Autumn tournament scheduling is %s', self._switch_state('autumn'))
             self.loop.create_task(autumn.run())
         corto = self._build_corto_runner()
         if corto is not None:
-            self.logger.info('Torneo Corto scheduling is enabled')
+            self.logger.info('Torneo Corto scheduling is %s', self._switch_state('corto'))
             self.loop.create_task(corto.run())
         ttp = self._build_ttp_runner()
         if ttp is not None:
-            self.logger.info('TTP season tournament scheduling is enabled')
+            self.logger.info('TTP season tournament scheduling is %s', self._switch_state('ttp'))
             self.ttp_runner = ttp
             self.loop.create_task(ttp.run())
         self.loop.set_exception_handler(self.handle_exception)
@@ -510,13 +526,35 @@ class TTPBot(Bot):
         self.loop.run_forever()
 
     async def join_category_rooms(self):
-        """Zora mode: join every open room in the category, every scan."""
+        """Join every open room in the category, every scan.
+
+        Zora mode's only way in. A z1r process standing in for SahasrahBot runs
+        it beside refresh_races for the unlisted rooms that one never sees.
+        """
         while True:
             try:
                 await self._join_category_rooms_once()
             except Exception:
-                self.logger.error('Zora mode: joining rooms failed', exc_info=True)
+                self.logger.error('%s: joining rooms failed', self._scan_label(), exc_info=True)
             await asyncio.sleep(self.scan_races_every)
+
+    def _scan_label(self):
+        return 'Zora mode' if self._zora_mode() else 'Community rooms'
+
+    @staticmethod
+    def _switch_state(event):
+        """How a built runner's startup line reads: Council may have it switched off."""
+        return 'enabled' if council_settings.tournament(event) else 'ready, switched off for now'
+
+    def _left_to_refresh_races(self, name):
+        """A listed z1r room is refresh_races' to join.
+
+        Both loops joining it would put two handlers in one room. refresh_races
+        fills self.races before it checks any room, and nothing here awaits
+        between this check and creating a handler, so a room is only ever
+        joined by one of them.
+        """
+        return not self._zora_mode() and name in (getattr(self, 'races', None) or {})
 
     async def _category_room_names(self):
         """The category's current rooms, unlisted ones included.
@@ -525,7 +563,7 @@ class TTPBot(Bot):
         lists them for a token belonging to one of the category's bots. If that
         call fails, the public list still finds the listed rooms.
         """
-        category = self.provider.category
+        category, label = self.provider.category, self._scan_label()
         for path, headers in (('/o/{}/data'.format(category), {'Authorization': 'Bearer ' + self.access_token}),
                               ('/{}/data'.format(category), {})):
             try:
@@ -534,19 +572,24 @@ class TTPBot(Bot):
                     if response.status == 200:
                         races = (await response.json()).get('current_races') or []
                         return [race.get('name') for race in races if race.get('name')]
-                    self.logger.warning('Zora mode: %s answered HTTP %s', path, response.status)
+                    self.logger.warning('%s: %s answered HTTP %s', label, path, response.status)
             except Exception:
-                self.logger.warning('Zora mode: could not list %s', path, exc_info=True)
+                self.logger.warning('%s: could not list %s', label, path, exc_info=True)
         return []
 
     async def _join_category_rooms_once(self):
+        if not self._zora_mode() and not community_rooms_enabled():
+            # Council has the stand-in off. Rooms already joined keep TTPBot until they end.
+            return
+        label = self._scan_label()
         for name in await self._category_room_names():
-            if name in self.handlers:
+            if name in self.handlers or self._left_to_refresh_races(name):
                 continue
-            race_data = await self._read_room(name, label='Zora mode')
-            if not race_data or name in self.handlers or not self.should_handle(race_data):
+            race_data = await self._read_room(name, label=label)
+            if (not race_data or name in self.handlers or self._left_to_refresh_races(name)
+                    or not self.should_handle(race_data)):
                 continue
-            self.logger.info('Zora mode: joining %s', name)
+            self.logger.info('%s: joining %s', label, name)
             handler = self.create_handler(race_data)
             self.handlers[name] = self.loop.create_task(handler.handle())
             self.handlers[name].add_done_callback(lambda _task, key=name: self.handlers.pop(key, None))

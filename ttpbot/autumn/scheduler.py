@@ -199,19 +199,33 @@ class AutumnScheduler:
 
     # -- the tick ----------------------------------------------------------
 
+    #: Whether the tournament is switched on, asked every tick. The bot points it at
+    #: Council's TTPBot settings; a scheduler built in a test is always on.
+    enabled = staticmethod(lambda: True)
+    _was_enabled = None
+
     async def run(self):
         """Tick forever. Never let the tournament kill the process."""
         while True:
-            try:
-                await self.tick(self._now())
-            except Exception:
-                self.logger.error('Error in Autumn scheduler', exc_info=True)
-            if self._recover_results is not None:
+            if self._switched_on():
                 try:
-                    await self._recover_results()
+                    await self.tick(self._now())
                 except Exception:
-                    self.logger.error('Autumn result recovery failed; receipts preserved', exc_info=True)
+                    self.logger.error('Error in Autumn scheduler', exc_info=True)
+                if self._recover_results is not None:
+                    try:
+                        await self._recover_results()
+                    except Exception:
+                        self.logger.error('Autumn result recovery failed; receipts preserved', exc_info=True)
             await asyncio.sleep(TICK_SECONDS)
+
+    def _switched_on(self):
+        """Off is the old rollback without the restart: no rooms, invitations or announcements."""
+        on = bool(self.enabled())
+        if self._was_enabled is not None and on != self._was_enabled:
+            self.logger.info('%s scheduling switched %s in Council', self.event, 'on' if on else 'off')
+        self._was_enabled = on
+        return on
 
     @staticmethod
     def _now():

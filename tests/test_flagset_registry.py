@@ -98,7 +98,10 @@ class ContractTests(unittest.TestCase):
             self.assertNotEqual(validate_snapshot(case['snapshot']), [], case['why'])
 
     def test_reserved_commands_match_the_handler(self):
+        from ttpbot.season_record import seasons
         commands = {name[3:] for name in dir(TTPRaceHandler) if name.startswith('ex_')}
+        # A season's random pick (!ttp5) is TTPBot's too, answered from the season record.
+        commands |= {season['randomCommand'] for season in seasons.oldest_first()}
         presets = set(SEED_PRESETS) | set(PRESET_ALIASES)
         self.assertEqual(sorted(commands - presets), sorted(CONTRACT['reservedCommands']))
 
@@ -266,10 +269,15 @@ class HandlerWithoutSahasrahBot(unittest.IsolatedAsyncioTestCase):
         self.assertIn('Unknown preset', handler.messages[0])
         self.assertIn('z1rracing.com/flagsets', handler.messages[0])
 
-    async def test_a_deleted_command_says_so(self):
+    async def test_a_deleted_shortcut_is_gone_from_chat_and_race_says_so(self):
+        # tc33 was a built-in; this copy of the registry has none. No preset has a
+        # method of its own, so the bare command is as unknown as any other word.
         handler = await self.run_command('!tc33')
         self.assertFalse(handler.seed_rolled)
-        self.assertIn('tc33', handler.messages[0])
+        self.assertEqual(handler.messages, [])
+        handler = await self.run_command('!race tc33')
+        self.assertFalse(handler.seed_rolled)
+        self.assertIn('Unknown preset "tc33"', handler.messages[0])
 
     async def test_summary_describes_the_latest(self):
         for word in ('tc34', 'corto34'):

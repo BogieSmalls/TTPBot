@@ -136,7 +136,7 @@ class CreatingTheRoom(unittest.TestCase):
         # Which is the whole point of putting the match id in there.
         self.assertNotEqual(
             room_title(race('GF-1', 'Bogie', 'Merks'), 'Grand Final'),
-            room_title(race('GF-2', 'Bogie', 'Merks'), 'Grand Final Reset'),
+            room_title(race('GF-2', 'Bogie', 'Merks'), 'Grand Final: Deciding Race'),
         )
 
     def test_a_rejection_is_a_definite_no(self):

@@ -17,6 +17,10 @@ import aiohttp
 
 STATS_API = 'https://api.z1rracing.com'
 TIMEOUT_SECONDS = 5
+#: What a reply calls the stats. TTPBot's own rooms are Z1RR's; a community
+#: room (TTPBOT_COMMUNITY_ROOMS) knows them by the site's name.
+Z1RR_STATS = 'the Z1RR stats'
+RANDOMETRICS = 'Randometrics'
 
 
 class MatchupError(Exception):
@@ -42,7 +46,7 @@ def clean_name(typed):
     return typed.strip().lstrip('@').split('#', 1)[0].strip()
 
 
-async def resolve_racer(typed, fetch=None):
+async def resolve_racer(typed, fetch=None, source=Z1RR_STATS):
     """(account id, canonical name) for a typed name, or raise MatchupError."""
     fetch = fetch or fetch_json
     name = clean_name(typed)
@@ -50,7 +54,7 @@ async def resolve_racer(typed, fetch=None):
         raise MatchupError('Usage: !matchup <racer1> <racer2>')
     found = await fetch(f'/v1/racers?q={quote(name)}')
     if found is None:
-        raise MatchupError("Couldn't reach the Z1RR stats right now. Try again in a bit.")
+        raise MatchupError(f"Couldn't reach {source} right now. Try again in a bit.")
     racers = [r for r in found.get('racers') or [] if r.get('id') and r.get('name')]
 
     exact = [r for r in racers if r['name'].lower() == name.lower()]
@@ -59,7 +63,7 @@ async def resolve_racer(typed, fetch=None):
     elif len(racers) == 1 and not exact:
         match = racers[0]
     elif not racers:
-        raise MatchupError(f'No racer named {name} in the Z1RR stats.')
+        raise MatchupError(f'No racer named {name} in {source}.')
     else:
         options = ', '.join(r['name'] for r in racers[:6])
         more = ', ...' if len(racers) > 6 else ''
@@ -112,12 +116,12 @@ def _valid_summary(summary):
     )
 
 
-async def matchup_reply(typed_a, typed_b, fetch=None):
+async def matchup_reply(typed_a, typed_b, fetch=None, source=Z1RR_STATS):
     """The chat reply for !matchup: the record, or why there isn't one."""
     fetch = fetch or fetch_json
     try:
         (id_a, name_a), (id_b, name_b) = await asyncio.gather(
-            resolve_racer(typed_a, fetch), resolve_racer(typed_b, fetch),
+            resolve_racer(typed_a, fetch, source), resolve_racer(typed_b, fetch, source),
         )
     except MatchupError as exc:
         return str(exc)
@@ -127,7 +131,7 @@ async def matchup_reply(typed_a, typed_b, fetch=None):
     body = await fetch(f'/v1/matchups/{quote(id_a)}/{quote(id_b)}')
     summary = (body or {}).get('summary')
     if not _valid_summary(summary):
-        return "Couldn't read the Z1RR stats for that matchup right now."
+        return f"Couldn't read {source} for that matchup right now."
     summary = dict(summary, oneOnOnes={
         'total': summary['oneOnOnes']['total'],
         'a': summary['oneOnOnes'].get('a', 0),
