@@ -140,6 +140,44 @@ class ReaderTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reader.resolve_pair('zte5'), ZORA_PRESETS['zte5'])
 
 
+PUBLISHED = json.loads((Path(__file__).parent.parent / 'ttpbot' / 'zora_data' / 'presets.json').read_text(encoding='utf-8'))
+
+
+def latest_pair(flagset):
+    entry = next(e for e in flagset['strings'] if e['isLatest'])
+    return entry['flags'], entry.get('zora', '')
+
+
+class PublishedPresetsTests(unittest.TestCase):
+    """zora_data/presets.json is zora.gg's published list; the built-ins must say the same."""
+
+    def test_the_packaged_copy_is_a_valid_feed(self):
+        self.assertEqual(validate_snapshot(PUBLISHED, zora=True), [])
+
+    def test_the_built_ins_hold_exactly_the_published_pairs(self):
+        # The built-ins answer until a feed loads. A preset added to the
+        # published copy and not here would be missing exactly when the feed is down.
+        self.assertEqual(sorted(ZORA_PRESETS.values()),
+                         sorted(latest_pair(f) for f in PUBLISHED['flagsets']))
+
+    def test_every_published_name_and_shortcut_resolves_to_its_exact_pair(self):
+        reader = zora_reader(PUBLISHED)
+        for flagset in PUBLISHED['flagsets']:
+            for typed in [flagset['name'], *flagset['shortcuts']]:
+                self.assertEqual(reader.resolve_pair(typed), latest_pair(flagset), typed)
+            for typed in flagset['shortcuts']:
+                self.assertTrue(reader.is_shortcut(typed), typed)
+
+    def test_council_hopla_and_zora_hopla_stay_apart(self):
+        council = FlagsetRegistry('https://z1rracing.test/flagsets.json', None, SEED_PRESETS, PRESET_ALIASES)
+        council.install({'schemaVersion': 1, 'revision': 12, 'flagsets': [
+            {'name': 'Council Hopla', 'description': None, 'shortcuts': ['hopla'],
+             'strings': [{'flags': ASNB[0], 'isLatest': True}]}]})
+        self.assertEqual(council.resolve('hopla'), ASNB[0])
+        self.assertEqual(zora_reader().resolve_pair('hopla'), (HOPLA, ''))
+        self.assertEqual(zora_reader(PUBLISHED).resolve_pair('hopla'), (HOPLA, ''))
+
+
 class Z1rRegistryUnchangedTests(unittest.IsolatedAsyncioTestCase):
     def test_the_z1r_registry_is_not_a_zora_reader(self):
         self.assertFalse(registry.zora)
