@@ -23,6 +23,8 @@ ZTE1 = ('143oNtDD4PAvB!U8nSk4yS8L09lgT10vRVe7sx', '10.J2EGOED')
 ZTE2 = ('143oNtDD4PAvB!U8nSk4yS8L09lgT10vRVe7sx', '10.J2EkcYg')
 ASNB = ('8hq4BeR1JXo7yjOOHjbxryVQW!UJ3A', '4.T9Jvg')
 HOPLA = 'oIbnRjuMUKqwdnOXzOMO7PuDtwAvU3boJnaXW'
+# zora.gg revision 3's addition, a ZORA 2.0.3 (version 24) string.
+LAHORA = ('oIcvPD4avxVX6Dp2A3GR3TKC3ncf2PZFmNSTB', '24.cP!!Rg3Y5kUV!')
 
 
 def preset(name, shortcuts, flags, zora=None):
@@ -85,7 +87,9 @@ class ReaderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reader.resolve_pair('zte5'), ZORA_PRESETS['zte5'])
         self.assertEqual(reader.resolve_pair('Consternation-NoEnc'), ZORA_PRESETS['consternation-noenc'])
         self.assertEqual(reader.resolve_pair('hopla'), (HOPLA, ''))
+        self.assertEqual(reader.resolve_pair('lahoradezora'), LAHORA)
         self.assertTrue(reader.is_shortcut('asnb'))
+        self.assertTrue(reader.is_shortcut('lahoradezora'))
         self.assertIsNone(reader.resolve_pair('ttp5'))
 
     def test_a_loaded_copy_replaces_the_built_ins(self):

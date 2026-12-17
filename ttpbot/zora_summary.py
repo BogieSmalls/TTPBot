@@ -1,4 +1,4 @@
-"""Racetime chat summaries using ZORA's published flags/2.0.1.json.
+"""Racetime chat summaries using ZORA's published flags/2.0.3.json.
 
 The Z1R decoder already supplies the base settings. Two ZORA controls also
 need a value from it to render the same choice as the generator's flag page.
@@ -9,8 +9,11 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from .flag_summary import base_summary_lines, decode, pack_summary
+from .flag_summary import COMBOS, base_summary_lines, decode, pack_summary
 from .zora import ZORA_FLAGS
+
+# The Z1R decoder's Hint Type labels, in flag-string order.
+Z1R_HINT_TYPES = next(options for name, _slots, options in COMBOS if name == 'hintType')
 
 
 SWORD_WORDING = {
@@ -23,7 +26,7 @@ ROOM_PAIR = re.compile(r'(?:^|\s+-\s+|\n)(?:Z1R )?Flags:\s*(\S+)\s+-\s+ZORA(?: F
 
 @lru_cache(maxsize=1)
 def flag_spec():
-    return json.loads((Path(__file__).with_name('zora_data') / 'flags-2.0.1.json').read_text(encoding='utf-8'))
+    return json.loads((Path(__file__).with_name('zora_data') / 'flags-2.0.3.json').read_text(encoding='utf-8'))
 
 
 def room_pair(data):
@@ -62,8 +65,12 @@ def format_zora_summary(flags, extra, registry):
     flags = flags.replace('_', '!')
     extra = '' if extra.lower() == 'none' else extra.replace('_', '!')
     combos, checkboxes = decode(flags)
-    base = base_summary_lines(combos, checkboxes)
     spec = flag_spec()
+    # ZORA reads one Z1R value differently: since 2.0.3 its Hint Type 6 is
+    # Tutorial, not Random. The z1r category's summary still says Random.
+    hint_types = next(f for f in spec['z1r']['fields'] if f['key'] == 'C03')['values']
+    combos['hintType'] = hint_types[Z1R_HINT_TYPES.index(combos['hintType'])]
+    base = base_summary_lines(combos, checkboxes)
     try:
         values = decode_extra(extra, spec)
     except ValueError:

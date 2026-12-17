@@ -303,6 +303,7 @@ ZORA_PRESETS = {
     'zte5':                ('143oNtDD4PAvB!U8nSk4mxFW0br2w5YUspe7sx', '13.7Zg4ZxiL'),
     'consternation':       ('oIbnPfPb01Hll3D29Bc2!etrojQOSjJQZUJ3A', ''),
     'consternationplus':   ('oIbnPfPb01Hll3D29Bc2!etrojQOSjJQZUULH', '18.1DzN7gO9LZ4p'),
+    'lahoradezora':        ('oIcvPD4avxVX6Dp2A3GR3TKC3ncf2PZFmNSTB', '24.cP!!Rg3Y5kUV!'),
     'remastered':          ('oIbnPfPb01Hll3D295IGDxxjR4UwfEok8P4MD', ''),
     'hopla':               ('oIbnRjuMUKqwdnOXzOMO7PuDtwAvU3boJnaXW', ''),
     'consternation-noenc': ('8hq4BeR1JXo89BJ2!TFpTP02u8UJ3A', ''),
