@@ -148,6 +148,11 @@ def _fuzzy_match(word):
     return None
 
 
+# racetime entrant statuses of someone listed in a room who has not entered the
+# race: they asked to join, were invited, or turned the invite down.
+NOT_ENTERED = frozenset({'requested', 'invited', 'declined'})
+
+
 def parse_hash(text):
     """
     Try to parse a chat message as a 4-item ROM hash.
@@ -1438,10 +1443,15 @@ class TTPRaceHandler(RaceHandler):
     def _is_active_participant(self, username):
         """Check if a user is an active race participant.
 
-        Active means they are in the entrants list AND either:
+        In a zora room, every entrant who has entered the race counts,
+        streaming or not (_has_entered).
+
+        Elsewhere, active means they are in the entrants list AND either:
         - have been joined for at least 30 seconds, OR
         - have a live stream
         """
+        if self.zora_room:
+            return self._has_entered(username)
         now = datetime.utcnow()
         for entrant in self.data.get('entrants', []):
             if entrant.get('user', {}).get('name', '') == username:
@@ -1463,6 +1473,19 @@ class TTPRaceHandler(RaceHandler):
                     if (now - joined_dt).total_seconds() >= 30:
                         return True
                 return False
+        return False
+
+    def _has_entered(self, username):
+        """Whether a user has entered this race, streaming or not.
+
+        Someone racetime only lists because they asked to join or were invited
+        (`requested`, `invited`, `declined`) has not entered, and neither has a
+        spectator.
+        """
+        for entrant in self.data.get('entrants', []):
+            if entrant.get('user', {}).get('name', '') == username:
+                status = (entrant.get('status') or {}).get('value', '')
+                return status not in NOT_ENTERED
         return False
 
     async def _confirm_hash(self, confirmer=None, method='chat'):
