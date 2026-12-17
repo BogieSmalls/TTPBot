@@ -19,8 +19,7 @@ ZORA_WELCOME_MESSAGE = welcome_message('TTPBot')
 SEED = 8368178622449674251
 ZTE5 = ZORA_PRESETS['zte5']
 INFO = ('Seed: 8368178622449674251 - Flags: 143oNtDD4PAvB!U8nSk4mxFW0br2w5YUspe7sx - ZORA: 13.7Zg4ZxiL'
-        ' - https://zora.gg/?flags=143oNtDD4PAvB%21U8nSk4mxFW0br2w5YUspe7sx&zora=13.7Zg4ZxiL'
-        '&seed=8368178622449674251')
+        ' - https://zora.gg/?race=test-room')
 ROLLED = 'Seed rolling complete.  See race info for details.'
 OTHER_INFO = INFO.replace('8368178622449674251', '1554758598395670874')
 PUBLISHED = INFO.replace('8368178622449674251', '1234')
@@ -71,7 +70,7 @@ class ZoraRoomTests(unittest.IsolatedAsyncioTestCase):
         await self.say(handler, '!flags oIbnRjuMUKqwdnOXzOMO7PuDtwAvU3boJnaXW')
         self.assertEqual(handler.race_info_updates, [
             f'Seed: {SEED} - Flags: oIbnRjuMUKqwdnOXzOMO7PuDtwAvU3boJnaXW - ZORA: none'
-            f' - https://zora.gg/?flags=oIbnRjuMUKqwdnOXzOMO7PuDtwAvU3boJnaXW&seed={SEED}'])
+            ' - https://zora.gg/?race=test-room'])
 
     async def test_a_zora_string_written_with_underscores_reads_as_bangs(self):
         handler = zora_handler()

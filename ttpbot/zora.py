@@ -18,7 +18,8 @@ from .config import ZORA_CATEGORY_SLUG
 # rolled seed fits in a zora.gg link.
 SEED_MAX = 8999999999999999999
 
-# The ZORA web generator. A link to it carries both flag strings and the seed.
+# The ZORA web generator. A link to it names the race room, or carries both flag
+# strings and the seed.
 ZORA_URL = 'https://zora.gg/'
 
 # `<version>.<payload>`, as zora.gg's flags spec writes it (zora.pattern). The
@@ -90,13 +91,26 @@ def seed_link(seed, flags, zora):
     return f'{ZORA_URL}?{urlencode(params)}'
 
 
-def race_info(seed, flags, zora):
+def race_link(room):
+    """A zora.gg link that opens this room's roll: `https://zora.gg/?race=<room>`.
+
+    zora.gg reads the seed and both flag strings from the room's race info, so
+    the link stays short. `room` is racetime's name for it (`zora/<room>`), or
+    None when there isn't one.
+    """
+    slug = (room or '').rpartition('/')[2]
+    return f'{ZORA_URL}?{urlencode([("race", slug)])}' if slug else None
+
+
+def race_info(seed, flags, zora, room=None):
     """Race info for a zora roll, in the order z1r's !flags writes.
 
     `ZORA:` rather than `ZORA Flags:`, so the `Flags: (\\S+)` readers find the
-    Z1R string and nothing else.
+    Z1R string and nothing else. The link names the room when there is one,
+    and carries the seed and both strings itself when there isn't.
     """
-    return f'Seed: {seed} - Flags: {flags} - ZORA: {zora or "none"} - {seed_link(seed, flags, zora)}'
+    link = race_link(room) or seed_link(seed, flags, zora)
+    return f'Seed: {seed} - Flags: {flags} - ZORA: {zora or "none"} - {link}'
 
 
 def _on(value):
