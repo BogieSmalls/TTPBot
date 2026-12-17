@@ -148,6 +148,11 @@ def _fuzzy_match(word):
     return None
 
 
+# racetime entrant statuses of someone listed in a room who has not entered the
+# race: they asked to join, were invited, or turned the invite down.
+NOT_ENTERED = frozenset({'requested', 'invited', 'declined'})
+
+
 def parse_hash(text):
     """
     Try to parse a chat message as a 4-item ROM hash.
@@ -1436,33 +1441,16 @@ class TTPRaceHandler(RaceHandler):
             )
 
     def _is_active_participant(self, username):
-        """Check if a user is an active race participant.
+        """Whether a user has entered this race, so may propose or confirm a hash.
 
-        Active means they are in the entrants list AND either:
-        - have been joined for at least 30 seconds, OR
-        - have a live stream
+        Every entrant counts, streaming or not. Someone racetime only lists
+        because they asked to join or were invited (`requested`, `invited`,
+        `declined`) has not entered, and neither has a spectator.
         """
-        now = datetime.utcnow()
         for entrant in self.data.get('entrants', []):
             if entrant.get('user', {}).get('name', '') == username:
-                # Check stream status
-                if entrant.get('stream_live', False):
-                    return True
-                # Check join duration (at least 30 seconds)
-                joined = entrant.get('joined')
-                if joined:
-                    if isinstance(joined, str):
-                        try:
-                            joined_dt = datetime.fromisoformat(
-                                joined.replace('Z', '+00:00')
-                            ).replace(tzinfo=None)
-                        except (ValueError, TypeError):
-                            return False
-                    else:
-                        joined_dt = joined
-                    if (now - joined_dt).total_seconds() >= 30:
-                        return True
-                return False
+                status = (entrant.get('status') or {}).get('value', '')
+                return status not in NOT_ENTERED
         return False
 
     async def _confirm_hash(self, confirmer=None, method='chat'):
