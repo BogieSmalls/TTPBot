@@ -2059,7 +2059,7 @@ class TTPRaceHandler(RaceHandler):
 
     async def _zora_roll(self, flags, zora_string, preset=None):
         """Roll, and write race info whole: a zora room has no scheduling prefix to keep."""
-        info = zora.race_info(random.randint(0, zora.SEED_MAX), flags, zora_string)
+        info = zora.race_info(random.randint(0, zora.SEED_MAX), flags, zora_string, self.data.get('name'))
         self.seed_rolled = True  # Set before awaits to block concurrent invocations
         await self.set_bot_raceinfo(info)
         await self.send_message(f'{preset} - {info}' if preset else info)

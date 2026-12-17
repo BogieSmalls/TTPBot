@@ -28,6 +28,20 @@ class RaceInfoTests(unittest.TestCase):
             'Seed: 5 - Flags: oIbnRjuMUKqwdnOXzOMO7PuDtwAvU3boJnaXW - ZORA: none'
             ' - https://zora.gg/?flags=oIbnRjuMUKqwdnOXzOMO7PuDtwAvU3boJnaXW&seed=5')
 
+    def test_a_room_gets_a_zora_gg_race_link(self):
+        self.assertEqual(
+            zora.race_info(8368178622449674251, Z1R, '13.7Zg4ZxiL', 'zora/mega-arrow-9619'),
+            'Seed: 8368178622449674251 - Flags: 143oNtDD4PAvB!U8nSk4mxFW0br2w5YUspe7sx - ZORA: 13.7Zg4ZxiL'
+            ' - https://zora.gg/?race=mega-arrow-9619')
+        self.assertEqual(zora.race_info(5, Z1R, '', 'zora/mega-arrow-9619'),
+                         f'Seed: 5 - Flags: {Z1R} - ZORA: none - https://zora.gg/?race=mega-arrow-9619')
+
+    def test_the_race_link_keeps_what_zora_gg_reads(self):
+        from ttpbot.zora_summary import ROOM_PAIR
+        info = zora.race_info(5, Z1R, '13.7Zg4ZxiL', 'zora/mega-arrow-9619')
+        self.assertEqual(zora.rolled_seed(info), '5')
+        self.assertEqual(ROOM_PAIR.search(info).groups(), (Z1R, '13.7Zg4ZxiL'))
+
     def test_flags_readers_find_the_z1r_string(self):
         from ttpbot.tournament_room import current_roll
         info = zora.race_info(5, Z1R, '13.7Zg4ZxiL')
