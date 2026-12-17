@@ -9,10 +9,11 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 from ttpbot.config import ZORA_PRESETS
+from ttpbot.flag_summary import summary_lines
 from ttpbot.handler import TTPRaceHandler
 from ttpbot.zora import welcome_message
 from tests.test_handler_commands import command_handler
-from tests.test_zora_presets import ASNB, FEED, ZTE1, zora_reader
+from tests.test_zora_presets import ASNB, FEED, LAHORA, ZTE1, zora_reader
 
 ZORA_WELCOME_MESSAGE = welcome_message('TTPBot')
 
@@ -220,9 +221,32 @@ class ZoraRoomTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(handler.messages[0].startswith(f'Flags ({key})'))
             self.assertNotIn('not readable', ' '.join(handler.messages))
 
+    async def test_a_version_24_string_is_described(self):
+        # ZORA 2.0.3 strings go up to version 24; 2.0.1's spec stopped at 22.
+        for command in ('!summary lahoradezora', f'!summary {LAHORA[0]} {LAHORA[1]}'):
+            handler = zora_handler()
+            await self.say(handler, command)
+            reply = ' '.join(handler.messages)
+            self.assertTrue(handler.messages[0].startswith('Flags (lahoradezora)'), command)
+            self.assertNotIn('not readable', reply)
+            # Added in version 24, so read only from a 2.0.3 spec.
+            self.assertLess(reply.index('Show Item Pickups in HUD: On'), reply.index('Quest:'))
+
+    async def test_hint_type_6_reads_as_zoras_tutorial(self):
+        # ASNB's base flag string with Hint Type (C03) set to 6, which ZORA 2.0.3
+        # calls Tutorial and the Z1R randomizer calls Random.
+        flags = '8hq4BeR1JXo7yjOOHjbxryVQW!UJ5i'
+        handler = zora_handler()
+        await self.say(handler, f'!summary {flags} none')
+        reply = ' '.join(handler.messages)
+        self.assertIn('Hints: Tutorial', reply)
+        self.assertNotIn('Hints: Random', reply)
+        self.assertIn('Hints: Random', summary_lines(flags), 'the z1r category keeps its own label')
+
     async def test_unread_zora_flags_leave_the_base_settings_available(self):
         handler = zora_handler()
-        for extra in ('99.0', 'oops', '1.zzzzzzz'):
+        # 25 is the first version past ZORA 2.0.3's spec.
+        for extra in ('99.0', '25.0', 'oops', '1.zzzzzzz'):
             handler.messages.clear()
             await self.say(handler, f'!summary {ASNB[0]} {extra}')
             reply = ' '.join(handler.messages)

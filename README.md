@@ -99,7 +99,7 @@ seed commands with a second, optional flag string for ZORA:
   through `ZORA_PRESETS_URL`, or the built-in `ZORA_PRESETS`)
 - `!summary` describes the current seed. Use `!summary <preset>` or
   `!summary <flagstring> [zora flags]` for another pair. The bot reads
-  ZORA 2.0.1 rules offline and reports ZORA settings first.
+  ZORA 2.0.3 rules offline and reports ZORA settings first.
 - `!cancel` clears a roll and `!help` lists the room commands
 
 Race info reads `Seed: N - Flags: <z1r> - ZORA: <zora> - <zora.gg link>`, and the
