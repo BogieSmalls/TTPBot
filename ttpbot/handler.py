@@ -1441,11 +1441,46 @@ class TTPRaceHandler(RaceHandler):
             )
 
     def _is_active_participant(self, username):
-        """Whether a user has entered this race, so may propose or confirm a hash.
+        """Check if a user is an active race participant.
 
-        Every entrant counts, streaming or not. Someone racetime only lists
-        because they asked to join or were invited (`requested`, `invited`,
-        `declined`) has not entered, and neither has a spectator.
+        In a zora room, every entrant who has entered the race counts,
+        streaming or not (_has_entered).
+
+        Elsewhere, active means they are in the entrants list AND either:
+        - have been joined for at least 30 seconds, OR
+        - have a live stream
+        """
+        if self.zora_room:
+            return self._has_entered(username)
+        now = datetime.utcnow()
+        for entrant in self.data.get('entrants', []):
+            if entrant.get('user', {}).get('name', '') == username:
+                # Check stream status
+                if entrant.get('stream_live', False):
+                    return True
+                # Check join duration (at least 30 seconds)
+                joined = entrant.get('joined')
+                if joined:
+                    if isinstance(joined, str):
+                        try:
+                            joined_dt = datetime.fromisoformat(
+                                joined.replace('Z', '+00:00')
+                            ).replace(tzinfo=None)
+                        except (ValueError, TypeError):
+                            return False
+                    else:
+                        joined_dt = joined
+                    if (now - joined_dt).total_seconds() >= 30:
+                        return True
+                return False
+        return False
+
+    def _has_entered(self, username):
+        """Whether a user has entered this race, streaming or not.
+
+        Someone racetime only lists because they asked to join or were invited
+        (`requested`, `invited`, `declined`) has not entered, and neither has a
+        spectator.
         """
         for entrant in self.data.get('entrants', []):
             if entrant.get('user', {}).get('name', '') == username:

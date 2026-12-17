@@ -1,8 +1,9 @@
-"""Hash confirmation: any entrant may propose a hash or confirm one, streaming or not.
+"""Hash confirmation: who may propose a hash or confirm one.
 
-Driven through chat_message as racetime drives it. Someone racetime lists only
-because they asked to join or were invited has not entered, and neither has a
-spectator: their hashes and confirmations are ignored.
+Driven through chat_message as racetime drives it. In a zora room any entrant
+counts, streaming or not; someone racetime lists only because they asked to join
+or were invited has not entered, and neither has a spectator. A z1r room keeps
+its own rule: a live stream (racetime sends no join time), as before.
 """
 
 import unittest
@@ -18,9 +19,11 @@ def entrant(name, status='not_ready', stream_live=False):
     return {'user': {'name': name}, 'status': {'value': status}, 'stream_live': stream_live}
 
 
-def hash_handler(*entrants):
+def hash_handler(*entrants, zora_room=True):
     handler = command_handler()
-    handler.data = {'name': 'z1rr/test-room', 'info_bot': INFO, 'entrants': list(entrants)}
+    handler.zora_room = zora_room
+    handler.data = {'name': 'zora/test-room' if zora_room else 'z1rr/test-room',
+                    'info_bot': INFO, 'entrants': list(entrants)}
     handler.pending_hash = None
     handler.pending_hash_user = None
     handler.ready_entrants = set()
@@ -29,7 +32,7 @@ def hash_handler(*entrants):
     return handler
 
 
-class HashConfirmationTests(unittest.IsolatedAsyncioTestCase):
+class HashChatTestCase(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         for item in (patch.object(TTPRaceHandler, '_log_chat'),
                      patch('ttpbot.handler._save_learned_alias')):
@@ -38,6 +41,9 @@ class HashConfirmationTests(unittest.IsolatedAsyncioTestCase):
 
     async def say(self, handler, user, text):
         await handler.chat_message({'message': {'message': text, 'message_plain': text, 'user': {'name': user}}})
+
+
+class ZoraHashConfirmationTests(HashChatTestCase):
 
     async def test_entrants_who_are_not_streaming_propose_and_confirm(self):
         handler = hash_handler(entrant('tallmaple'), entrant('cUstOm'))
@@ -85,6 +91,33 @@ class HashConfirmationTests(unittest.IsolatedAsyncioTestCase):
         await self.say(handler, 'A', 'yes')
         self.assertEqual(handler.race_info_updates, [])
         self.assertEqual(handler.recap_data['self_confirm_attempts'], ['A'])
+
+
+
+class Z1rHashConfirmationTests(HashChatTestCase):
+    """A z1r room's rule is unchanged: entrants who aren't streaming are ignored."""
+
+    async def test_an_entrant_who_is_not_streaming_cannot_propose_or_confirm(self):
+        handler = hash_handler(entrant('A'), entrant('B', stream_live=True), zora_room=False)
+        await self.say(handler, 'A', 'bomb key fairy raft')
+        self.assertIsNone(handler.pending_hash)
+        await self.say(handler, 'B', 'bomb key fairy raft')
+        await self.say(handler, 'A', 'yes')
+        self.assertEqual(handler.race_info_updates, [])
+
+    async def test_streamers_propose_and_confirm(self):
+        handler = hash_handler(entrant('A', stream_live=True), entrant('B', stream_live=True), zora_room=False)
+        await self.say(handler, 'A', 'bomb key fairy raft')
+        await self.say(handler, 'B', 'yes')
+        self.assertEqual(handler.race_info_updates, [f'{INFO} - Hash: Bomb Key Fairy Raft'])
+
+    async def test_a_streamer_who_has_not_entered_still_counts(self):
+        """As before: z1r checks the stream, not the entrant's status."""
+        handler = hash_handler(entrant('A', stream_live=True),
+                               entrant('B', status='invited', stream_live=True), zora_room=False)
+        await self.say(handler, 'A', 'bomb key fairy raft')
+        await self.say(handler, 'B', 'yes')
+        self.assertEqual(len(handler.race_info_updates), 1)
 
 
 if __name__ == '__main__':
