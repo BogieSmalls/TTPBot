@@ -1088,7 +1088,7 @@ class TTPRaceHandler(RaceHandler):
             re.search(r'Welcome to TTP Season [0-9]+!', text)
             or any(f'Welcome to {goal}!' in text for goal in seasons.goals())
             or 'Welcome to Triforce Triple Play!' in text
-            or 'Welcome to TTP!' in text
+            or 'Welcome, racers!' in text
             or GENERIC_WELCOME_MESSAGE in text
             or COMMUNITY_WELCOME_MESSAGE in text
             for text in bot_messages

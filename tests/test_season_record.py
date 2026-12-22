@@ -164,7 +164,7 @@ class CopyTests(RecordCase):
     def test_welcome_info_and_labels_are_unchanged_for_season_5(self):
         season = seasons.current(datetime(2026, 11, 7, 20, 0, tzinfo=TIMEZONE))
         self.assertEqual(welcome_text(season), WELCOME_5)
-        self.assertEqual(welcome_text(season, between_seasons=True), WELCOME_5.replace('TTP Season 5', 'TTP'))
+        self.assertEqual(welcome_text(season, between_seasons=True), WELCOME_5.replace('Welcome to TTP Season 5!', 'Welcome, racers!'))
         self.assertEqual(info_text(season), INFO_5)
         self.assertTrue(flags_text(season).startswith(FLAGS_5))
         self.assertEqual(slot_name(datetime(2026, 11, 7, 18, 0, tzinfo=TIMEZONE)), 'TTP0')

@@ -98,7 +98,7 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
         await handler.chat_history({'messages': []})
 
         self.assertEqual(len(handler.messages), 1)
-        self.assertTrue(handler.messages[0].startswith("Welcome to TTP! I'll help out with hash confirmation"))
+        self.assertTrue(handler.messages[0].startswith("Welcome, racers! I'll help out with hash confirmation"))
         self.assertNotIn('Season', handler.messages[0])
         self.assertNotIn('Triforce', handler.messages[0])
 
@@ -114,7 +114,7 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
             'messages': [{
                 'is_bot': True,
                 'bot': 'TTPBot',
-                'message_plain': "Welcome to TTP! I'll help out with hash confirmation and other bot duties.",
+                'message_plain': "Welcome, racers! I'll help out with hash confirmation and other bot duties.",
             }],
         })
 
