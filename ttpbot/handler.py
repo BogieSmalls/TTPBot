@@ -28,6 +28,7 @@ from .config import (
     HASH_ALIASES_MULTI,
     LEAGUE_ROOM_INFO_PREFIX,
     LEAGUE_WEEKS,
+    POST_SEASON_GOAL_NAME,
     PRESET_ALIASES,
     REMINDER_SCHEDULE,
     TTP2_PRESETS,
@@ -1087,6 +1088,7 @@ class TTPRaceHandler(RaceHandler):
             re.search(r'Welcome to TTP Season [0-9]+!', text)
             or any(f'Welcome to {goal}!' in text for goal in seasons.goals())
             or 'Welcome to Triforce Triple Play!' in text
+            or 'Welcome, racers!' in text
             or GENERIC_WELCOME_MESSAGE in text
             or COMMUNITY_WELCOME_MESSAGE in text
             for text in bot_messages
@@ -1105,7 +1107,9 @@ class TTPRaceHandler(RaceHandler):
             if self.zora_room:
                 await self.send_message(zora.welcome_message(BOT_NAME))
             elif self.ttp_scheduled_room:
-                await self.send_message(welcome_text(seasons.current(datetime.now(TIMEZONE))))
+                # A TTP room on "Beat the game" is one opened between seasons.
+                between_seasons = (self.data.get('goal') or {}).get('name') == POST_SEASON_GOAL_NAME
+                await self.send_message(welcome_text(seasons.current(datetime.now(TIMEZONE)), between_seasons))
             elif self.community_room:
                 await self.send_message(COMMUNITY_WELCOME_MESSAGE)
             else:
