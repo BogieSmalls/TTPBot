@@ -316,10 +316,11 @@ def welcome_text(season, between_seasons=False):
     A room between seasons is on "Beat the game", and the season it would name is over, so it
     welcomes the racers instead. Never "Triforce Triple Play": racetime shows "Triforce" as an emote.
     """
-    greeting = 'Welcome, racers!' if between_seasons else f"Welcome to {season['goal']}!"
-    return (f"{greeting} I'll help out with hash "
-            "confirmation and other bot duties. "
-            "Type !schedule for today's race times, !info for TTP details, "
+    if between_seasons:
+        opening = "Welcome, racers! I'll help out with rolling seeds, hash confirmation, and other bot duties. "
+    else:
+        opening = f"Welcome to {season['goal']}! I'll help out with hash confirmation and other bot duties. "
+    return (opening + "Type !schedule for today's race times, !info for TTP details, "
             "or !ttpflags for flagset details.")
 
 

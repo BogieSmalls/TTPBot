@@ -98,7 +98,8 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
         await handler.chat_history({'messages': []})
 
         self.assertEqual(len(handler.messages), 1)
-        self.assertTrue(handler.messages[0].startswith("Welcome, racers! I'll help out with hash confirmation"))
+        self.assertTrue(handler.messages[0].startswith(
+            "Welcome, racers! I'll help out with rolling seeds, hash confirmation, and other bot duties."))
         self.assertNotIn('Season', handler.messages[0])
         self.assertNotIn('Triforce', handler.messages[0])
 
