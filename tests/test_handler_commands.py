@@ -84,6 +84,43 @@ class HandlerCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(handler.messages, [])
         self.assertTrue(handler.state['welcomed'])
 
+    async def test_a_room_between_seasons_is_welcomed_without_a_season(self):
+        # After the last night of a season set to continue, rooms open on
+        # "Beat the game". Naming the finished season there reads as if it
+        # were still on, and "Triforce" would show as an emote.
+        handler = command_handler()
+        handler.data = {'name': 'z1r/between-seasons', 'goal': {'name': 'Beat the game'},
+                        'info_bot': 'Triforce Triple Play | Scheduled: Mon Dec 21, 08:00 PM EST'}
+        handler.state = {}
+        handler.reminders_sent = set()
+        handler.ttp_scheduled_room = True
+
+        await handler.chat_history({'messages': []})
+
+        self.assertEqual(len(handler.messages), 1)
+        self.assertTrue(handler.messages[0].startswith("Welcome to TTP! I'll help out with hash confirmation"))
+        self.assertNotIn('Season', handler.messages[0])
+        self.assertNotIn('Triforce', handler.messages[0])
+
+    async def test_chat_history_recognizes_an_existing_between_seasons_welcome(self):
+        handler = command_handler()
+        handler.data = {'name': 'z1r/between-seasons', 'goal': {'name': 'Beat the game'},
+                        'info_bot': 'Triforce Triple Play | Scheduled: Mon Dec 21, 08:00 PM EST'}
+        handler.state = {}
+        handler.reminders_sent = set()
+        handler.ttp_scheduled_room = True
+
+        await handler.chat_history({
+            'messages': [{
+                'is_bot': True,
+                'bot': 'TTPBot',
+                'message_plain': "Welcome to TTP! I'll help out with hash confirmation and other bot duties.",
+            }],
+        })
+
+        self.assertEqual(handler.messages, [], 'a reconnect does not greet the room twice')
+        self.assertTrue(handler.state['welcomed'])
+
     async def test_casual_room_begin_skips_ttp_schedule_state(self):
         handler = command_handler()
         handler.data = {
